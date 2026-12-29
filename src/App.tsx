@@ -1,0 +1,1605 @@
+import { Suspense, lazy, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Check,
+  ChevronDown,
+  Clapperboard,
+  Download,
+  Home,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Sun,
+  Trash2,
+  type LucideIcon,
+} from "lucide-react";
+import { api, type ApiResponse } from "./api";
+import { heroAcademy } from "./assets-data";
+import { sakaAvatar } from "./assets-data";
+import type { Progress } from "./module";
+import { DEPTH_NOTE, FACULTIES, LESSONS, PATH_META, lessonById, lessonsOf, pathMeta, type Lesson, type PathId } from "./curriculum";
+import { OBSTACLE_LABEL, buildPlan, type Plan, type Profile, type ProfilePathId } from "./plan";
+import type { LessonProgress, LessonsState } from "./lesson";
+import { LEVEL_LABEL, LEVEL_ORDER, deriveLevel, prettyDateId, todayStep } from "./evidence";
+import { BigButton, Chip, GhostButton, TeacherBubble, TEACHER_AVATAR } from "./ui";
+import type { FocusState } from "./focus";
+
+// Layar berat (sesi pelajaran, modul mendalam, kurikulum fokus) dimuat
+// malas: Beranda dan onboarding di HP lemah tidak perlu mengunduh dan
+// mem-parse seluruh materi pendalaman sebelum tombol pertama bisa diketuk.
+const LessonSession = lazy(() => import("./lesson").then((m) => ({ default: m.LessonSession })));
+const Belajar = lazy(() => import("./module").then((m) => ({ default: m.Belajar })));
+const FocusCurriculum = lazy(() => import("./focus").then((m) => ({ default: m.FocusCurriculum })));
+const FocusPractice = lazy(() => import("./focus").then((m) => ({ default: m.FocusPractice })));
+const EMPTY_FOCUS: FocusState = { days: {}, exams: {} };
+const EVIDENCE_NAMES = [
+  "Belum mulai",
+  "Pernah diajarkan",
+  "Bisa dengan bantuan",
+  "Bisa sendiri (bukti sementara)",
+  "Ingat setelah jeda",
+  "Praktik nyata",
+  "Transfer ke konteks baru",
+];
+
+function LoadingScreen(props: { label: string }) {
+  return (
+    <p role="status" className="py-16 text-center font-bold text-[var(--dim)]">
+      {props.label}
+    </p>
+  );
+}
+import { videoOf } from "./videos";
+
+type State = ApiResponse<typeof api, "getState">;
+type Companion = NonNullable<State["companion"]>;
+type Day = Companion["days"][string];
+type Tab = "beranda" | "hari" | "jalur" | "bukti";
+
+function jakartaToday(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+}
+function jakartaHour(): number {
+  return Number(
+    new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", hour12: false }).format(new Date()),
+  );
+}
+function prettyDate(date: string): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T00:00:00Z`));
+}
+
+function freshDay(): Day {
+  return {
+    energy: "",
+    mood: "",
+    sleep: "",
+    heavy: false,
+    obstacle: "",
+    sakaReply: "",
+    focus: "",
+    stage: 0,
+    step: "kondisi",
+    practice: "",
+    practiceStatus: "",
+    reflection: "",
+    ifTrigger: "",
+    ifAction: "",
+    reviewAnswer: "",
+  };
+}
+
+const ENERGY = [
+  ["habis", "Habis"],
+  ["rendah", "Rendah"],
+  ["cukup", "Cukup"],
+  ["baik", "Baik"],
+] as const;
+const MOOD = [
+  ["berat", "Berat"],
+  ["biasa", "Biasa saja"],
+  ["ringan", "Ringan"],
+] as const;
+const SLEEP = [
+  ["kurang", "Kurang"],
+  ["cukup", "Cukup"],
+  ["nyenyak", "Nyenyak"],
+] as const;
+
+function statusLabel(p: LessonProgress | undefined): string {
+  if (!p) return "Belum dimulai";
+  const level = deriveLevel(p);
+  const levelText = level ? LEVEL_LABEL[level] : "Sedang berjalan";
+  if (p.status === "dilewati") return "Dilewati (tanpa bukti)";
+  if (p.status === "perlu-diulang") return `${levelText} · perlu diulang`;
+  if (p.reviewDue) return `${levelText} · ulangan ${prettyDateId(p.reviewDue)}`;
+  return levelText;
+}
+
+/** Pelajaran berikutnya menurut urutan rencana personal. */
+function nextLesson(plan: Plan, lessons: LessonsState): Lesson {
+  for (const pathId of plan.order) {
+    const list = lessonsOf(pathId);
+    const from = pathId === plan.focus ? plan.startIndex : 0;
+    for (let i = from; i < list.length; i++) {
+      const l = list[i] as Lesson;
+      const p = lessons.lessons[l.id];
+      if (!p || p.status === "perlu-diulang" || p.status === "sedang") return l;
+    }
+  }
+  const focusList = lessonsOf(plan.focus);
+  return focusList[focusList.length - 1] as Lesson;
+}
+
+function dueReviews(lessons: LessonsState, today: string): Lesson[] {
+  // Ulangan muncul lagi pada tanggalnya walau pernah lulus/ditunda:
+  // reviewDone hanya berarti pernah lulus, bukan selesai selamanya.
+  // Data lama yang rusak oleh bug tunda (reviewDone=true + reviewDue terisi)
+  // ikut pulih karena tanggalnya sudah lewat.
+  return LESSONS.filter((l) => {
+    const p = lessons.lessons[l.id];
+    return (
+      p &&
+      p.reviewDue &&
+      p.reviewDue <= today &&
+      p.status !== "dilewati" &&
+      (p.lastReviewDate ?? "") < p.reviewDue
+    );
+  });
+}
+
+function upcomingReviews(lessons: LessonsState, today: string): { lesson: Lesson; due: string }[] {
+  return LESSONS.filter((l) => {
+    const p = lessons.lessons[l.id];
+    return p && p.reviewDue && p.reviewDue > today && p.status !== "dilewati";
+  })
+    .map((lesson) => ({ lesson, due: (lessons.lessons[lesson.id] as LessonProgress).reviewDue }))
+    .sort((a, b) => a.due.localeCompare(b.due));
+}
+
+export function App() {
+  const queryClient = useQueryClient();
+  const [tab, setTab] = useState<Tab>("beranda");
+  const [showModule, setShowModule] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [resetKey, setResetKey] = useState(0);
+  const [session, setSession] = useState<{ lessonId: string; review: boolean } | null>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const today = useMemo(jakartaToday, []);
+  const hour = useMemo(jakartaHour, []);
+
+  const state = useQuery({ queryKey: ["state", today], queryFn: () => api.getState({ today }) });
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["state", today] });
+  const onError = () => setNotice("Gagal menyimpan. Coba lagi ya, datamu tidak berubah.");
+
+  const [localCompanion, setLocalCompanion] = useState<Companion | null>(null);
+  const companion: Companion = localCompanion ?? state.data?.companion ?? { days: {}, paths: {} };
+  const [localProfile, setLocalProfile] = useState<Profile | null | undefined>(undefined);
+  const profile: Profile | null = localProfile !== undefined ? localProfile : (state.data?.profile ?? null);
+  const [localLessons, setLocalLessons] = useState<LessonsState | null>(null);
+  const lessons: LessonsState = localLessons ?? state.data?.lessons ?? { lessons: {} };
+  const progress: Progress | null = state.data?.progress ?? null;
+  const [localFocus, setLocalFocus] = useState<FocusState | null>(null);
+  const focus: FocusState = localFocus ?? state.data?.focus ?? EMPTY_FOCUS;
+  const plan: Plan | null = profile ? buildPlan(profile) : null;
+
+  const saveCompanion = useMutation({
+    mutationFn: (c: Companion) => api.saveCompanion({ companion: c }),
+    onError: () => setNotice("Kemajuan gagal disimpan ke server. Tetap lanjut di layar ini, lalu coba lagi."),
+  });
+  const day: Day = companion.days[today] ?? freshDay();
+  const updateDay = (patch: Partial<Day>) => {
+    const next = { ...companion, days: { ...companion.days, [today]: { ...day, ...patch } } };
+    setLocalCompanion(next);
+    saveCompanion.mutate(next);
+  };
+
+  const saveProfile = useMutation({
+    mutationFn: (p: Profile) => api.saveProfile({ profile: p }),
+    onError: () => setNotice("Profil gagal disimpan ke server. Tetap lanjut di layar ini, lalu coba lagi."),
+  });
+  const applyProfile = (p: Profile) => {
+    setLocalProfile(p);
+    setEditingProfile(false);
+    saveProfile.mutate(p);
+  };
+
+  const saveLessons = useMutation({
+    mutationFn: (l: LessonsState) => api.saveLessons({ lessons: l }),
+    onError: () => setNotice("Bukti pelajaran gagal disimpan ke server. Tetap lanjut di layar ini."),
+  });
+  const saveLessonProgress = (id: string, p: LessonProgress) => {
+    const next: LessonsState = { lessons: { ...lessons.lessons, [id]: p } };
+    setLocalLessons(next);
+    saveLessons.mutate(next);
+  };
+
+  const saveFocus = useMutation({
+    mutationFn: (f: FocusState) => api.saveFocus({ focus: f }),
+    onError: () => setNotice("Praktik jalur fokus gagal disimpan ke server. Tetap lanjut di layar ini."),
+  });
+  const applyFocus = (f: FocusState) => {
+    setLocalFocus(f);
+    saveFocus.mutate(f);
+  };
+  const saveProgress = useMutation({
+    mutationFn: (p: Progress) => api.saveProgress({ progress: p }),
+    onError: () => setNotice("Kemajuan modul gagal disimpan ke server. Tetap lanjut di layar ini."),
+    onSettled: invalidate,
+  });
+  const exportData = useMutation({
+    mutationFn: () => api.exportData({}),
+    onSuccess: (data) => {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "personal-life-academy-data.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      setNotice("Data berhasil diekspor sebagai berkas JSON.");
+    },
+    onError,
+  });
+  const deleteAll = useMutation({
+    mutationFn: () => api.deleteAllData({ confirm: true }),
+    onSuccess: () => {
+      setConfirmDeleteAll(false);
+      setLocalCompanion({ days: {}, paths: {} });
+      setLocalProfile(null);
+      setLocalLessons({ lessons: {} });
+      setLocalFocus(EMPTY_FOCUS);
+      setResetKey((k) => k + 1);
+      setShowModule(false);
+      setSession(null);
+      setTab("beranda");
+      setNotice("Semua data ruangan ini sudah dihapus.");
+    },
+    onError,
+    onSettled: invalidate,
+  });
+
+  const greeting =
+    hour < 4 ? "Selamat malam" : hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang" : hour < 19 ? "Selamat sore" : "Selamat malam";
+
+  const goTab = (t: Tab) => {
+    setShowModule(false);
+    setSession(null);
+    setTab(t);
+    document.querySelector("main")?.scrollTo({ top: 0 });
+  };
+  const openLesson = (lessonId: string, review = false) => {
+    setShowModule(false);
+    setSession({ lessonId, review });
+    document.querySelector("main")?.scrollTo({ top: 0 });
+  };
+
+  const heavy = day.heavy || day.energy === "habis" || day.energy === "rendah";
+  const reviews = dueReviews(lessons, today);
+  const sessionLesson = session ? lessonById(session.lessonId) : undefined;
+  const needsOnboarding = state.data && (!profile || editingProfile);
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-[var(--bg)] text-[var(--text)]">
+      <div aria-hidden className="pt-safe shrink-0" />
+      <main
+        className={`mx-auto flex min-h-0 w-full max-w-3xl flex-1 flex-col px-4 pt-3 sm:px-6 ${
+          state.data && needsOnboarding ? "overflow-hidden pb-3" : "overflow-y-auto pb-4"
+        }`}
+      >
+        {state.isPending && <p className="py-16 text-center font-bold text-[var(--dim)]">Menyiapkan pendampingmu…</p>}
+        {state.error && (
+          <div className="py-16 text-center">
+            <p className="font-bold">Data gagal dimuat.</p>
+            <button
+              type="button"
+              onClick={() => state.refetch()}
+              className="btn-chunky font-display mt-4 rounded-2xl bg-[var(--accent)] px-6 py-3 text-lg font-bold text-white"
+            >
+              Coba lagi
+            </button>
+          </div>
+        )}
+
+        {state.data && needsOnboarding && (
+          <Onboarding
+            initial={editingProfile ? profile : null}
+            onDone={applyProfile}
+            onCancel={editingProfile ? () => setEditingProfile(false) : undefined}
+          />
+        )}
+
+        {state.data && !needsOnboarding && profile && plan && session && sessionLesson && (
+          <Suspense fallback={<LoadingScreen label="Menyiapkan sesi belajarmu…" />}>
+          <LessonSession
+            key={`${session.lessonId}-${session.review ? "review" : "lesson"}-${resetKey}`}
+            lesson={sessionLesson}
+            heavy={heavy}
+            profile={profile}
+            existing={lessons.lessons[session.lessonId]}
+            today={today}
+            review={session.review}
+            stepInfo={todayStep({ profile, plan, day, lesson: sessionLesson, hour })}
+            plan={plan}
+            day={day}
+            nextLesson={(() => {
+              const list = lessonsOf(sessionLesson.path);
+              const idx = list.findIndex((l) => l.id === sessionLesson.id);
+              const nx = idx >= 0 ? list[idx + 1] : undefined;
+              return nx ? { id: nx.id, title: nx.title } : null;
+            })()}
+            onOpenLesson={(id) => openLesson(id)}
+            conditionLabel={`energi ${day.energy || "belum dicek"}, perasaan ${day.mood || "belum dicek"}, tidur semalam ${day.sleep || "belum dicek"}${day.heavy ? ", hari berat" : ""}`}
+            onSave={saveLessonProgress}
+            onClose={() => setSession(null)}
+          />
+          </Suspense>
+        )}
+
+        {state.data && !needsOnboarding && profile && plan && !session && showModule && (
+          <div>
+            <button
+              type="button"
+              onClick={() => setShowModule(false)}
+              className="mb-3 flex min-h-11 items-center gap-1.5 px-1 font-extrabold text-[var(--accent)]"
+            >
+              <ArrowLeft size={19} aria-hidden /> Kembali ke Akademi
+            </button>
+            <Suspense fallback={<LoadingScreen label="Menyiapkan modul mendalam…" />}>
+              <Belajar key={resetKey} progress={progress} today={today} onSave={(p) => saveProgress.mutate(p)} goTab={goTab} />
+            </Suspense>
+          </div>
+        )}
+
+        {state.data && !needsOnboarding && profile && plan && !session && !showModule && tab === "beranda" && (
+          <Beranda
+            greeting={greeting}
+            dateLabel={prettyDate(today)}
+            profile={profile}
+            plan={plan}
+            day={day}
+            heavy={heavy}
+            reviews={reviews}
+            next={nextLesson(plan, lessons)}
+            lessons={lessons}
+            focus={focus}
+            updateDay={updateDay}
+            goTab={goTab}
+            openLesson={openLesson}
+          />
+        )}
+        {state.data && !needsOnboarding && profile && plan && !session && !showModule && tab === "hari" && (
+          <HariIni
+            profile={profile}
+            plan={plan}
+            day={day}
+            heavy={heavy}
+            updateDay={updateDay}
+            reviews={reviews}
+            next={nextLesson(plan, lessons)}
+            lessons={lessons}
+            focus={focus}
+            onSaveFocus={applyFocus}
+            today={today}
+            openLesson={openLesson}
+            goTab={goTab}
+          />
+        )}
+        {state.data && !needsOnboarding && profile && plan && !session && !showModule && tab === "jalur" && (
+          <Jalur
+            profile={profile}
+            plan={plan}
+            lessons={lessons}
+            focus={focus}
+            today={today}
+            onSaveFocus={applyFocus}
+            openLesson={openLesson}
+            openModule={() => {
+              setShowModule(true);
+              document.querySelector("main")?.scrollTo({ top: 0 });
+            }}
+          />
+        )}
+        {state.data && !needsOnboarding && profile && plan && !session && !showModule && tab === "bukti" && (
+          <Bukti
+            profile={profile}
+            plan={plan}
+            lessons={lessons}
+            companion={companion}
+            progress={progress}
+            reviews={reviews}
+            upcoming={upcomingReviews(lessons, today)}
+            openLesson={openLesson}
+            onEditProfile={() => setEditingProfile(true)}
+            onExport={() => exportData.mutate()}
+            exporting={exportData.isPending}
+            onDeleteAll={() => setConfirmDeleteAll(true)}
+          />
+        )}
+
+        {notice && (
+          <p role="status" className="mt-4 rounded-2xl bg-[var(--surface-2)] px-4 py-3 text-center text-sm font-bold">
+            {notice}
+          </p>
+        )}
+      </main>
+
+      {!(state.data && needsOnboarding) && (
+      <nav aria-label="Menu utama" className="pb-safe z-20 shrink-0 border-t-2 border-[var(--border)] bg-[var(--surface)]">
+        <div className="mx-auto grid max-w-3xl grid-cols-4">
+          {(
+            [
+              ["beranda", "Beranda", Home],
+              ["hari", "Hari Ini", Sun],
+              ["jalur", "Akademi", BookOpen],
+              ["bukti", "Bukti", ShieldCheck],
+            ] as [Tab, string, LucideIcon][]
+          ).map(([key, label, Icon]) => (
+            <button
+              key={key}
+              type="button"
+              aria-current={tab === key && !showModule && !session ? "page" : undefined}
+              onClick={() => goTab(key)}
+              className={`flex min-h-16 flex-col items-center justify-center gap-0.5 py-2 text-xs font-extrabold ${
+                tab === key && !showModule && !session ? "text-[var(--accent)]" : "text-[var(--dim)]"
+              }`}
+            >
+              <span className={`rounded-full px-4 py-1 ${tab === key && !showModule && !session ? "bg-[var(--surface-2)]" : ""}`}>
+                <Icon size={24} strokeWidth={2.5} aria-hidden />
+              </span>
+              {label}
+            </button>
+          ))}
+        </div>
+      </nav>
+      )}
+
+      {confirmDeleteAll && (
+        <div className="fixed inset-0 z-30 flex items-end justify-center bg-black/50 p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="delete-all-title">
+          <div className="w-full max-w-sm rounded-3xl bg-[var(--surface)] p-5">
+            <h2 id="delete-all-title" className="font-display text-xl font-bold">Hapus semua data?</h2>
+            <p className="mt-2 text-sm font-semibold text-[var(--dim)]">
+              Profil personal, bukti pelajaran, cek kondisi, praktik, refleksi, dan modul di ruangan ini akan dihapus permanen.
+            </p>
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => setConfirmDeleteAll(false)} className="font-display rounded-2xl border-2 border-[var(--border)] py-3 font-bold">
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deleteAll.isPending}
+                onClick={() => deleteAll.mutate()}
+                className="btn-chunky font-display rounded-2xl bg-red-600 py-3 font-bold text-white disabled:opacity-60"
+                style={{ "--btn-edge": "#7f1d1d" } as CSSProperties}
+              >
+                Ya, hapus semua
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ---------------- Onboarding personal ----------------
+
+function Onboarding(props: {
+  initial: Profile | null;
+  onDone: (p: Profile) => void;
+  onCancel?: () => void;
+}) {
+  const init = props.initial;
+  const [step, setStep] = useState(0);
+  const [name, setName] = useState(init?.name ?? "");
+  const [hardest, setHardest] = useState<ProfilePathId | "">(init?.hardest ?? "");
+  const [also, setAlso] = useState<ProfilePathId[]>(init?.also ?? []);
+  const [sleepAt, setSleepAt] = useState(init?.sleepAt ?? "00:00");
+  const [wakeAt, setWakeAt] = useState(init?.wakeAt ?? "06:00");
+  const [workStart, setWorkStart] = useState(init?.workStart ?? "");
+  const [energyBase, setEnergyBase] = useState<Profile["energyBase"] | "">(init?.energyBase ?? "");
+  const [ability, setAbility] = useState<Profile["ability"] | "">(init?.ability ?? "");
+  const [minutes, setMinutes] = useState<number>(init?.minutes ?? 10);
+  const [obstacle, setObstacle] = useState<Profile["obstacle"] | "">(init?.obstacle ?? "");
+  const [obstacleText, setObstacleText] = useState(init?.obstacleText ?? "");
+  const [goal30, setGoal30] = useState(init?.goal30 ?? "");
+  const [habitPrivate, setHabitPrivate] = useState(init?.habitPrivate ?? false);
+  const [error, setError] = useState("");
+
+  const totalSteps = 7;
+  const draft: Profile | null =
+    hardest && energyBase && ability && obstacle
+      ? {
+          name: name.trim(),
+          hardest,
+          also: also.filter((a) => a !== hardest).slice(0, 3),
+          sleepAt,
+          wakeAt,
+          workStart,
+          energyBase,
+          ability,
+          minutes,
+          obstacle,
+          obstacleText: obstacleText.trim(),
+          goal30: goal30.trim(),
+          habitPrivate,
+          createdAt: init?.createdAt || new Date().toISOString(),
+        }
+      : null;
+  const plan = draft ? buildPlan(draft) : null;
+
+  const next = () => {
+    setError("");
+    if (step === 1 && !hardest) return setError("Pilih dulu masalah yang paling berat ya.");
+    if (step === 3 && !energyBase) return setError("Pilih kondisi energimu biasanya.");
+    if (step === 4 && !ability) return setError("Pilih kemampuan awalmu di fokus itu.");
+    if (step === 5 && !obstacle) return setError("Pilih hambatan utamamu.");
+    setStep(Math.min(step + 1, totalSteps - 1));
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
+  const back = () => {
+    setError("");
+    setStep(Math.max(step - 1, 0));
+    scrollRef.current?.scrollTo({ top: 0 });
+  };
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const stepTitle = [
+    "Halo, selamat datang",
+    "Apa yang paling berat?",
+    "Jam tidurmu bagaimana?",
+    "Energimu biasanya?",
+    "Kemampuan awalmu?",
+    "Hambatan utamamu?",
+    "Rencana personalmu",
+  ][step];
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 items-center justify-between">
+        <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
+          Kenalan dulu · langkah {step + 1} dari {totalSteps}
+        </p>
+        {props.onCancel && (
+          <button type="button" onClick={props.onCancel} className="min-h-11 px-2 font-extrabold text-[var(--accent)]">
+            Batal
+          </button>
+        )}
+      </div>
+      <div className="mt-1 h-2.5 shrink-0 overflow-hidden rounded-full bg-[var(--surface-2)]" aria-hidden>
+        <div className="h-full rounded-full bg-[var(--accent)] transition-all" style={{ width: `${((step + 1) / totalSteps) * 100}%` }} />
+      </div>
+
+      <div ref={scrollRef} className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto pb-4 pr-0.5">
+        {step === 0 && (
+          <>
+            <div className="overflow-hidden rounded-3xl">
+              <img
+                src={heroAcademy}
+                alt="Qori, Bibo, dan Saka di depan gedung akademi"
+                className="aspect-[3/2] max-h-[23dvh] w-full object-cover object-[center_62%]"
+              />
+            </div>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble
+              teacher="Saka"
+              text="Halo, aku Saka, gurumu. Jawab beberapa pertanyaan jujur, lalu kubuat rencana yang mengikuti hidupmu — bukan misi generik."
+            />
+            <label className="block">
+              <span className="font-display text-base font-bold">Panggilanmu (boleh dikosongkan)</span>
+              <input
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={40}
+                placeholder="Nama panggilan"
+                autoComplete="nickname"
+                enterKeyHint="next"
+                onKeyDown={(e) => { if (e.key === "Enter") next(); }}
+                className="mt-2 w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 font-semibold"
+              />
+            </label>
+          </>
+        )}
+
+        {step === 1 && (
+          <>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble teacher="Saka" text="Masalah apa yang paling berat untukmu sekarang? Pilih satu yang paling menyiksa — itu jadi fokus utama rencanamu." />
+            <div className="space-y-2.5" role="radiogroup" aria-label="Masalah paling berat">
+              {PATH_META.filter((m) => m.id !== "umum" && m.id !== "karier").map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={hardest === m.id}
+                  onClick={() => setHardest(m.id as ProfilePathId)}
+                  className={`w-full rounded-3xl border-2 p-4 text-left ${hardest === m.id ? "text-white" : "border-[var(--border)] bg-[var(--surface)]"}`}
+                  style={hardest === m.id ? { background: m.color, borderColor: m.edge } : undefined}
+                >
+                  <span className="font-display text-lg font-bold">{m.name}</span>
+                  <span className={`block text-sm font-semibold ${hardest === m.id ? "opacity-90" : "text-[var(--dim)]"}`}>{m.short}</span>
+                </button>
+              ))}
+            </div>
+            <details className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
+              <summary className="font-display cursor-pointer text-base font-bold">
+                Ada masalah lain juga? Boleh pilih banyak (opsional)
+              </summary>
+              <p className="mb-2 mt-3 text-sm font-bold text-[var(--dim)]">
+                Boleh pilih banyak sekaligus (maksimal 3), boleh juga dilewati. Terpilih: {also.length} dari 3.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {PATH_META.filter((m) => m.id !== hardest && m.id !== "umum" && m.id !== "karier").map((m) => (
+                  <Chip
+                    key={m.id}
+                    label={m.name}
+                    active={also.includes(m.id as ProfilePathId)}
+                    onClick={() => { const id = m.id as ProfilePathId; setAlso(also.includes(id) ? also.filter((a) => a !== id) : [...also, id].slice(0, 3)); }}
+                  />
+                ))}
+              </div>
+            <label className="mt-4 flex items-start gap-3">
+              <input
+                type="checkbox"
+                checked={habitPrivate}
+                onChange={(e) => setHabitPrivate(e.target.checked)}
+                className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]"
+              />
+              <span className="font-semibold">
+                Ada kebiasaan pribadi yang ingin kukurangi.
+                <span className="block text-sm font-semibold text-[var(--dim)]">
+                  Tidak perlu disebutkan apa. Dibahas netral, tanpa label, tanpa malu. Boleh dilewati.
+                </span>
+              </span>
+            </label>
+            </details>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble teacher="Saka" text="Jam berapa kamu biasanya rebahan dan bangun? Dari sini kuhitung target tidur malam ini — digeser pelan, bukan dipaksa." />
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
+                <span className="font-display text-base font-bold">Biasanya rebahan</span>
+                <input type="time" value={sleepAt} onChange={(e) => setSleepAt(e.target.value || "00:00")} className="mt-2 w-full rounded-2xl border-2 border-[var(--border)] px-3 py-3 text-lg font-extrabold" aria-label="Jam biasanya rebahan" />
+              </label>
+              <label className="block rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
+                <span className="font-display text-base font-bold">Biasanya bangun</span>
+                <input type="time" value={wakeAt} onChange={(e) => setWakeAt(e.target.value || "06:00")} className="mt-2 w-full rounded-2xl border-2 border-[var(--border)] px-3 py-3 text-lg font-extrabold" aria-label="Jam biasanya bangun" />
+              </label>
+            </div>
+            <label className="block">
+              <span className="font-display text-base font-bold">Mulai kerja/sekolah jam berapa? (boleh kosong)</span>
+              <input type="time" value={workStart} onChange={(e) => setWorkStart(e.target.value)} className="mt-2 w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 font-semibold" aria-label="Jam mulai kerja atau sekolah" />
+            </label>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble teacher="Saka" text="Energi badanmu biasanya bagaimana? Ini menentukan seberapa kecil langkah harianmu kubuat." />
+            <div className="space-y-2.5" role="radiogroup" aria-label="Kondisi energi biasanya">
+              {(
+                [
+                  ["sering-habis", "Sering habis", "Bangun saja sudah lelah, hari terasa berat"],
+                  ["naik-turun", "Naik turun", "Kadang cukup, kadang drop"],
+                  ["cukup", "Cukup bertenaga", "Umumnya badan sanggup beraktivitas"],
+                ] as [Profile["energyBase"], string, string][]
+              ).map(([v, label, desc]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={energyBase === v}
+                  onClick={() => setEnergyBase(v)}
+                  className={`w-full rounded-3xl border-2 p-4 text-left ${energyBase === v ? "border-[var(--accent)] bg-[var(--surface-2)]" : "border-[var(--border)] bg-[var(--surface)]"}`}
+                >
+                  <span className="font-display text-lg font-bold">{label}</span>
+                  <span className="block text-sm font-semibold text-[var(--dim)]">{desc}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
+        {step === 4 && (
+          <>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble
+              teacher="Saka"
+              text={`Di fokusmu${hardest ? ` (${pathMeta(hardest).name})` : ""}, kemampuan awalmu sejauh mana? Ini menentukan dari pelajaran ke berapa kamu mulai.`}
+            />
+            <div className="space-y-2.5" role="radiogroup" aria-label="Kemampuan awal">
+              {(
+                [
+                  ["dari-nol", "Benar-benar dari nol", "Belum pernah belajar/menjalani ini dengan benar"],
+                  ["sedikit", "Sudah sedikit bisa", "Pernah mencoba, tahu dasarnya sedikit"],
+                  ["sudah-jalan", "Sudah jalan, ingin naik tingkat", "Sudah rutin, butuh pendalaman"],
+                ] as [Profile["ability"], string, string][]
+              ).map(([v, label, desc]) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={ability === v}
+                  onClick={() => setAbility(v)}
+                  className={`w-full rounded-3xl border-2 p-4 text-left ${ability === v ? "border-[var(--accent)] bg-[var(--surface-2)]" : "border-[var(--border)] bg-[var(--surface)]"}`}
+                >
+                  <span className="font-display text-lg font-bold">{label}</span>
+                  <span className="block text-sm font-semibold text-[var(--dim)]">{desc}</span>
+                </button>
+              ))}
+            </div>
+            <div>
+              <p className="font-display mb-2 text-base font-bold">Waktu yang sanggup kamu beri tiap hari?</p>
+              <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Menit per hari">
+                {[5, 10, 15, 20, 30].map((m) => (
+                  <Chip key={m} label={`${m} menit`} active={minutes === m} onClick={() => setMinutes(m)} />
+                ))}
+              </div>
+              <p className="mt-2 text-sm font-bold text-[var(--dim)]">Jujur saja — {minutes} menit yang jalan tiap hari mengalahkan 1 jam yang hanya niat.</p>
+            </div>
+          </>
+        )}
+
+        {step === 5 && (
+          <>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble teacher="Saka" text="Apa hambatan utamamu selama ini? Pilih satu yang paling utama — dari sini kubuat rencana jika–maka pertamamu, dan aku akan mengingatnya tiap sesi. Hambatan lain bisa kamu ceritakan di kotak bawah." />
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Hambatan utama">
+              {(Object.keys(OBSTACLE_LABEL) as Profile["obstacle"][]).map((k) => (
+                <Chip key={k} label={OBSTACLE_LABEL[k]} active={obstacle === k} onClick={() => setObstacle(k)} />
+              ))}
+            </div>
+            <label className="block">
+              <span className="font-display text-base font-bold">Ceritakan hambatanmu (boleh singkat)</span>
+              <textarea
+                value={obstacleText}
+                onChange={(e) => setObstacleText(e.target.value)}
+                rows={3}
+                maxLength={300}
+                placeholder="Misalnya: pulang kerja jam 9 malam, badan habis, akhirnya scroll sampai jam 2…"
+                className="mt-2 w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 font-semibold"
+              />
+            </label>
+            <label className="block">
+              <span className="font-display text-base font-bold">Tujuan 30 hari ke depan</span>
+              <input
+                value={goal30}
+                onChange={(e) => setGoal30(e.target.value)}
+                maxLength={200}
+                placeholder="Misalnya: tidur sebelum 23.30 dan bangun segar"
+                className="mt-2 w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 font-semibold"
+              />
+            </label>
+          </>
+        )}
+
+        {step === 6 && draft && plan && (
+          <>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble
+              teacher="Saka"
+              text={`${draft.name ? `${draft.name}, ini` : "Ini"} rencanamu — dibuat dari jawabanmu sendiri. Kalau jawabanmu berubah, rencananya ikut berubah. Kamu bisa mengubah profil kapan pun di tab Bukti.`}
+            />
+            <PlanCard profile={draft} plan={plan} />
+          </>
+        )}
+
+      </div>
+
+      <div className="shrink-0 space-y-2.5 pb-safe pt-2">
+        {error && (
+          <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-center font-bold text-red-800 dark:bg-red-950 dark:text-red-100">
+            {error}
+          </p>
+        )}
+        {step < totalSteps - 1 ? (
+          <div className="flex items-stretch gap-2.5">
+            {step > 0 && (
+              <div className="w-28 shrink-0">
+                <GhostButton onClick={back}>Kembali</GhostButton>
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <BigButton onClick={next}>
+                <span className="inline-flex items-center gap-2">
+                  LANJUT <ArrowRight size={22} aria-hidden />
+                </span>
+              </BigButton>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-stretch gap-2.5">
+            <div className="w-28 shrink-0">
+              <GhostButton onClick={back}>Ubah jawaban</GhostButton>
+            </div>
+            <div className="min-w-0 flex-1">
+              <BigButton disabled={!draft} onClick={() => draft && props.onDone(draft)}>
+                SIMPAN &amp; MULAI
+              </BigButton>
+            </div>
+          </div>
+        )}
+        <p className="text-center text-xs font-bold text-[var(--dim)]">
+          {step < totalSteps - 1 ? "Satu pertanyaan tiap layar · bisa kembali kapan pun" : "Rencana ini bisa diubah kapan pun di tab Bukti"}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function PlanCard(props: { profile: Profile; plan: Plan }) {
+  const { profile, plan } = props;
+  const focus = pathMeta(plan.focus);
+  return (
+    <section aria-label="Rencana personalmu" className="overflow-hidden rounded-3xl bg-[var(--surface)] shadow-sm">
+      <div className="p-5 text-white" style={{ background: focus.color }}>
+        <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">Fokus utama 30 hari</p>
+        <h2 className="font-display mt-1 text-2xl font-bold">{focus.name}</h2>
+        <p className="mt-1 text-sm font-bold opacity-90">
+          Mulai dari: {plan.firstLesson.title} · sesi {plan.sessionMinutes} menit/hari
+        </p>
+      </div>
+      <div className="space-y-4 p-5">
+        <div className="grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-2xl bg-[var(--surface-2)] px-2 py-3">
+            <p className="font-display text-lg font-bold">{plan.sleepNow}</p>
+            <p className="text-[11px] font-extrabold text-[var(--dim)]">REBAHAN BIASANYA</p>
+          </div>
+          <div className="rounded-2xl bg-[var(--surface-2)] px-2 py-3">
+            <p className="font-display text-lg font-bold">{plan.sleepTonight}</p>
+            <p className="text-[11px] font-extrabold text-[var(--dim)]">TARGET MALAM INI</p>
+          </div>
+          <div className="rounded-2xl bg-[var(--surface-2)] px-2 py-3">
+            <p className="font-display text-lg font-bold">{plan.sleepGoal}</p>
+            <p className="text-[11px] font-extrabold text-[var(--dim)]">TUJUAN AKHIR</p>
+          </div>
+        </div>
+        <p className="font-semibold">
+          Tidurmu sekarang ±{plan.sleepHours} jam. Kita geser 15 menit lebih awal tiap beberapa hari menuju {plan.sleepGoal} (7,5 jam sebelum bangun {profile.wakeAt.replace(":", ".")}).
+        </p>
+        <div>
+          <h3 className="font-display text-base font-bold">Urutan jalurmu</h3>
+          <ol className="mt-2 space-y-1.5">
+            {plan.order.map((id, i) => (
+              <li key={id} className="flex items-center gap-2.5 font-semibold">
+                <span
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-extrabold text-white"
+                  style={{ background: pathMeta(id).color }}
+                >
+                  {i + 1}
+                </span>
+                {pathMeta(id).name}
+                <span className="text-sm font-bold text-[var(--dim)]">· {lessonsOf(id).length} pelajaran</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+        <div className="rounded-2xl bg-[var(--surface-2)] p-4">
+          <h3 className="font-display text-base font-bold">Kenapa rencana ini untukmu</h3>
+          <ul className="mt-1.5 list-disc space-y-1 pl-5 font-semibold">
+            {plan.reasons.map((r, i) => (
+              <li key={i}>{r}</li>
+            ))}
+          </ul>
+        </div>
+        <p className="font-semibold">
+          Rencana jika–maka pertamamu: <strong>{plan.ifThen.trigger}, {plan.ifThen.action}.</strong>
+        </p>
+        <p className="text-sm font-bold text-[var(--dim)]">Ritme mingguan: {plan.weekly}</p>
+      </div>
+    </section>
+  );
+}
+
+// ---------------- Beranda: satu langkah personal hari ini ----------------
+// Beranda bukan katalog: guru, satu langkah hari ini (kenapa untuk hidup
+// pengguna, ukuran menit, praktiknya), satu tombol besar, cek kondisi
+// ringkas yang langsung mengubah ukuran langkah, dan strip fokus kecil.
+// Statistik fakultas, kurikulum, dan peta semua bab ada di tab Akademi.
+
+function FocusStrip(props: {
+  pathId: PathId;
+  lessons: LessonsState;
+  currentId: string;
+  openLesson: (id: string, review?: boolean) => void;
+  goTab: (t: Tab) => void;
+}) {
+  const meta = pathMeta(props.pathId);
+  const list = lessonsOf(props.pathId);
+  return (
+    <section aria-label={`Jalur fokus ${meta.name}`} className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-display text-base font-bold leading-tight">
+          Jalur fokusmu: {meta.name}
+          <span className="block text-xs font-extrabold text-[var(--dim)]">
+            bersama {meta.teacher} ·{" "}
+            {list.filter((l) => props.lessons.lessons[l.id]?.status === "bukti-sementara").length}/{list.length} bukti
+            sementara
+          </span>
+        </p>
+        <button
+          type="button"
+          onClick={() => props.goTab("jalur")}
+          className="flex min-h-11 shrink-0 items-center gap-1 px-1 text-sm font-extrabold text-[var(--accent)]"
+        >
+          Akademi <ArrowRight size={16} aria-hidden />
+        </button>
+      </div>
+      <ol className="mt-3 flex items-start justify-between" aria-label="Bab jalur fokus">
+        {list.map((lesson, i) => {
+          const p = props.lessons.lessons[lesson.id];
+          const done = p?.status === "bukti-sementara";
+          const weak = p?.status === "perlu-diulang";
+          const current = lesson.id === props.currentId;
+          return (
+            <li key={lesson.id} className="flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => props.openLesson(lesson.id)}
+                aria-label={`${lesson.title} — ${statusLabel(p)}${current ? ", langkahmu hari ini" : ""}`}
+                aria-current={current ? "step" : undefined}
+                className={`font-display flex h-11 w-11 items-center justify-center rounded-full text-base font-bold ${
+                  current ? "ring-4 ring-[var(--surface-2)]" : ""
+                }`}
+                style={{
+                  background: done ? "var(--green)" : weak ? "var(--amber)" : current ? meta.color : "var(--surface-2)",
+                  color: done || weak || current ? "#fff" : "var(--dim)",
+                }}
+              >
+                {done ? <Check size={20} aria-hidden /> : weak ? <RotateCcw size={18} aria-hidden /> : i + 1}
+              </button>
+              <span className="mt-1 text-[10px] font-extrabold text-[var(--dim)]">
+                {current ? "hari ini" : done ? "bukti" : weak ? "ulang" : `bab ${i + 1}`}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function Beranda(props: {
+  greeting: string;
+  dateLabel: string;
+  profile: Profile;
+  plan: Plan;
+  day: Day;
+  heavy: boolean;
+  reviews: Lesson[];
+  next: Lesson;
+  lessons: LessonsState;
+  focus: FocusState;
+  updateDay: (patch: Partial<Day>) => void;
+  goTab: (t: Tab) => void;
+  openLesson: (id: string, review?: boolean) => void;
+}) {
+  const { profile, plan, next, day } = props;
+  const meta = pathMeta(next.path);
+  const focus = pathMeta(plan.focus);
+  const stepInfo = todayStep({ profile, plan, day, lesson: next, hour: jakartaHour() });
+  const review = props.reviews[0];
+  const target = review ?? next;
+  const targetMeta = pathMeta(target.path);
+  const conditionChecked = Boolean(day.energy || day.mood || day.sleep || day.heavy);
+
+  return (
+    <div className="space-y-3 pb-2">
+      <div className="relative overflow-hidden rounded-3xl">
+        <img
+          src={heroAcademy}
+          alt="Qori, Bibo, dan Saka di depan gedung akademi"
+          className="h-24 w-full object-cover object-[center_68%] sm:h-44"
+        />
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 pt-10 text-white">
+          <h1 className="font-display text-2xl font-bold leading-tight">
+            {props.greeting}
+            {profile.name ? `, ${profile.name}` : ""}
+          </h1>
+          <p className="text-sm font-bold opacity-90">
+            {props.dateLabel} · fokusmu {focus.name}
+          </p>
+        </div>
+      </div>
+
+      <TeacherBubble
+        teacher={targetMeta.teacher}
+        text={
+          review
+            ? `Ulangan “${review.title}” jatuh tempo hari ini. Itu bukti ingatan yang sebenarnya — selesaikan itu dulu, baru pelajaran baru.`
+            : stepInfo.teacherNote
+        }
+      />
+
+      <section aria-label="Langkah hari ini" className="rounded-3xl p-5 text-white" style={{ background: targetMeta.color }}>
+        <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">
+          {review
+            ? "Ulangan tertunda · dari ingatan, tanpa membuka materi"
+            : `Langkah terkecilmu hari ini · ${meta.name} · bersama ${meta.teacher}`}
+        </p>
+        <h2 className="font-display mt-1 text-2xl font-bold leading-tight">{target.title}</h2>
+        <p className="mt-1 font-semibold opacity-90">{review ? "Jawab varian soal dan jelaskan dari ingatan." : next.goal}</p>
+        {!review && (
+          <>
+            <p className="mt-1 text-sm font-bold opacity-90">Praktik: {stepInfo.practiceText}</p>
+          </>
+        )}
+        <div className="mt-3 flex flex-wrap gap-2 text-xs font-extrabold">
+          <span className="rounded-full bg-white/20 px-3 py-1.5">
+            ±{stepInfo.minutes} menit · {stepInfo.sizeLabel}
+          </span>
+          <span className="rounded-full bg-white/20 px-3 py-1.5">Rebahan malam ini {plan.sleepTonight}</span>
+          {!review && videoOf(next.id) && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5">
+              <Clapperboard size={13} aria-hidden /> Video {meta.teacher} + topik {videoOf(next.id)?.duration} · mode baca · Guru AI
+            </span>
+          )}
+        </div>
+      </section>
+
+      <BigButton
+        color={targetMeta.color}
+        edge={targetMeta.edge}
+        onClick={() => (review ? props.openLesson(review.id, true) : props.openLesson(next.id))}
+      >
+        <span className="inline-flex items-center gap-2">
+          <Play size={24} aria-hidden /> {review ? "KERJAKAN ULANGAN" : "MULAI SESI HARI INI"}
+        </span>
+      </BigButton>
+
+      <section aria-label="Kondisi hari ini" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
+        <p className="font-display text-base font-bold">Energimu hari ini?</p>
+        <p className="text-sm font-bold text-[var(--dim)]">
+          {conditionChecked
+            ? `Langkahmu sekarang ukuran ${stepInfo.sizeLabel} (±${stepInfo.minutes} menit). ${stepInfo.reasons[0] ?? ""}`
+            : "Pilih satu — ukuran langkah dan praktik di atas langsung menyesuaikan."}
+        </p>
+        <div className="mt-2.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Energi hari ini">
+          {ENERGY.map(([v, label]) => (
+            <Chip
+              key={v}
+              label={label}
+              active={day.energy === v}
+              onClick={() => props.updateDay({ energy: v as Day["energy"] })}
+            />
+          ))}
+          <Chip
+            label="Hari ini berat"
+            active={day.heavy}
+            onClick={() => props.updateDay({ heavy: !day.heavy })}
+          />
+        </div>
+        <button
+          type="button"
+          onClick={() => props.goTab("hari")}
+          className="mt-1 flex min-h-11 items-center gap-1 text-sm font-extrabold text-[var(--accent)]"
+        >
+          Perasaan &amp; tidur semalam juga ikut menentukan — atur di Hari Ini <ArrowRight size={15} aria-hidden />
+        </button>
+      </section>
+
+      <FocusStrip
+        pathId={plan.focus}
+        lessons={props.lessons}
+        currentId={next.id}
+        openLesson={props.openLesson}
+        goTab={props.goTab}
+      />
+    </div>
+  );
+}
+
+// ---------------- Hari Ini ----------------
+
+function HariIni(props: {
+  profile: Profile;
+  plan: Plan;
+  day: Day;
+  heavy: boolean;
+  updateDay: (patch: Partial<Day>) => void;
+  reviews: Lesson[];
+  next: Lesson;
+  lessons: LessonsState;
+  focus: FocusState;
+  onSaveFocus: (f: FocusState) => void;
+  today: string;
+  openLesson: (id: string, review?: boolean) => void;
+  goTab: (t: Tab) => void;
+}) {
+  const { day, plan, next } = props;
+  const meta = pathMeta(next.path);
+  const review = props.reviews[0];
+  const stepInfo = todayStep({ profile: props.profile, plan, day, lesson: next, hour: jakartaHour() });
+  const doneToday = LESSONS.filter((l) => {
+    const p = props.lessons.lessons[l.id];
+    return p && p.updatedAt.slice(0, 10) === props.today && p.status !== "sedang";
+  });
+
+  const chipRow = (
+    label: string,
+    options: readonly (readonly [string, string])[],
+    value: string,
+    set: (v: string) => void,
+  ) => (
+    <div>
+      <p className="font-display mb-2 text-base font-bold">{label}</p>
+      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={label}>
+        {options.map(([v, l]) => (
+          <Chip key={v} label={l} active={value === v} onClick={() => set(v)} />
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-5 pb-4">
+      <header>
+        <h1 className="font-display text-3xl font-bold">Hari Ini</h1>
+        <p className="font-bold text-[var(--dim)]">
+          Sesi ±{stepInfo.minutes} menit ({stepInfo.sizeLabel}) · fokus {pathMeta(plan.focus).name}
+        </p>
+      </header>
+
+      <TeacherBubble
+        teacher="Saka"
+        text="Cek kondisi dulu sebentar. Begitu kamu memilih, ukuran langkah, praktik, dan rekomendasiku di bawah langsung berubah mengikuti kondisimu — bukan sekadar dicatat."
+      />
+
+      <section aria-label="Kondisi hari ini" className="space-y-4 rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+        {chipRow("Energi hari ini", ENERGY, day.energy, (v) => props.updateDay({ energy: v as Day["energy"] }))}
+        {chipRow("Perasaan hari ini", MOOD, day.mood, (v) => props.updateDay({ mood: v as Day["mood"] }))}
+        {chipRow("Tidur semalam", SLEEP, day.sleep, (v) => props.updateDay({ sleep: v as Day["sleep"] }))}
+        <label className="flex items-start gap-3">
+          <input
+            type="checkbox"
+            checked={day.heavy}
+            onChange={(e) => props.updateDay({ heavy: e.target.checked })}
+            className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]"
+          />
+          <span className="font-semibold">
+            Hari ini berat — kecilkan langkahku.
+            <span className="block text-sm font-semibold text-[var(--dim)]">Praktik memakai versi terkecil, sesi {plan.heavyMinutes} menit.</span>
+          </span>
+        </label>
+      </section>
+
+      {review && (
+        <section aria-label="Ulangan tertunda" className="rounded-3xl p-5 text-white" style={{ background: pathMeta(review.path).color }}>
+          <p className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide opacity-80">
+            <RotateCcw size={15} aria-hidden /> Ulangan tertunda lebih dulu
+          </p>
+          <h2 className="font-display mt-1 text-xl font-bold">{review.title}</h2>
+          <button
+            type="button"
+            onClick={() => props.openLesson(review.id, true)}
+            className="btn-chunky font-display mt-3 w-full rounded-3xl bg-white px-6 py-3.5 text-lg font-bold text-[var(--text)]"
+            style={{ "--btn-edge": "rgba(0,0,0,0.35)" } as CSSProperties}
+          >
+            KERJAKAN ULANGAN
+          </button>
+        </section>
+      )}
+
+      <section aria-label="Langkah menyesuaikan kondisimu" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+        <h2 className="font-display text-lg font-bold">Langkahmu menyesuaikan kondisimu</h2>
+        <ul className="mt-2 list-disc space-y-1 pl-5 font-semibold">
+          {stepInfo.reasons.map((r, i) => (
+            <li key={i}>{r}</li>
+          ))}
+          <li>{stepInfo.windowLabel}</li>
+        </ul>
+      </section>
+
+      <section aria-label="Sesi pelajaran hari ini" className="rounded-3xl p-5 text-white" style={{ background: meta.color }}>
+        <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">
+          {meta.name} · bersama {meta.teacher}
+        </p>
+        <h2 className="font-display mt-1 text-2xl font-bold leading-tight">{next.title}</h2>
+        <p className="mt-1 font-semibold opacity-90">{next.goal}</p>
+        <p className="mt-2 text-sm font-bold opacity-90">
+          Video guru → cek awal → video topik → belajar (mode baca) → 2 cek + tantangan pilih banyak → jelaskan kembali → praktik: {stepInfo.practiceText}
+        </p>
+      </section>
+      <BigButton color={meta.color} edge={meta.edge} onClick={() => props.openLesson(next.id)}>
+        <span className="inline-flex items-center gap-2">
+          <Play size={24} aria-hidden /> MULAI SESI BERSAMA {meta.teacher.toUpperCase()}
+        </span>
+      </BigButton>
+
+      <Suspense fallback={<LoadingScreen label="Menyiapkan praktik jalur fokus…" />}>
+        <FocusPractice
+          profile={props.profile}
+          plan={plan}
+          lessons={props.lessons}
+          focus={props.focus}
+          today={props.today}
+          heavy={props.heavy}
+          onSave={props.onSaveFocus}
+        />
+      </Suspense>
+
+      {doneToday.length > 0 && (
+        <section aria-label="Sudah dikerjakan hari ini" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+          <h2 className="font-display text-lg font-bold">Sudah kamu kerjakan hari ini</h2>
+          <ul className="mt-2 space-y-2">
+            {doneToday.map((l) => {
+              const p = props.lessons.lessons[l.id] as LessonProgress;
+              return (
+                <li key={l.id} className="font-semibold">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Check size={18} aria-hidden className="text-[var(--green)]" /> {l.title}
+                  </span>
+                  <span className="block text-sm font-bold text-[var(--dim)]">
+                    {statusLabel(p)}
+                    {p.ifTrigger ? ` · Rencana besok: ${p.ifTrigger}, ${p.ifAction}` : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-3 font-semibold">
+            Target rebahan malam ini {props.plan.sleepTonight}. Besok ada ulangan tertunda sebelum pelajaran baru.
+          </p>
+        </section>
+      )}
+    </div>
+  );
+}
+
+// ---------------- Akademi: delapan fakultas ----------------
+
+function Jalur(props: {
+  profile: Profile;
+  plan: Plan;
+  lessons: LessonsState;
+  focus: FocusState;
+  today: string;
+  onSaveFocus: (f: FocusState) => void;
+  openLesson: (id: string, review?: boolean) => void;
+  openModule: () => void;
+}) {
+  const focusFaculty = FACULTIES.find((f) => f.paths.includes(props.plan.focus))?.id ?? FACULTIES[0]?.id ?? "";
+  const [openId, setOpenId] = useState<string>(focusFaculty);
+  const doneTotal = LESSONS.filter((l) => props.lessons.lessons[l.id]?.status === "bukti-sementara").length;
+
+  return (
+    <div className="space-y-4 pb-4">
+      <header>
+        <h1 className="font-display text-3xl font-bold">Akademi</h1>
+        <p className="font-bold text-[var(--dim)]">
+          8 fakultas · {LESSONS.length} pelajaran fondasi terisi penuh · {doneTotal} bukti sementara
+        </p>
+      </header>
+      <TeacherBubble
+        teacher="Saka"
+        text="Ini sekolah kehidupanmu: delapan fakultas, masing-masing dengan program dan tahap fondasi yang benar-benar bermateri. Tahap lanjutan yang belum dibuat kutandai jujur — tidak kupalsukan jadi pelajaran. Fakultas fokusmu kubuka duluan."
+      />
+
+      <Suspense fallback={<LoadingScreen label="Menyiapkan kurikulum jalur fokus…" />}>
+        <FocusCurriculum
+          profile={props.profile}
+          plan={props.plan}
+          lessons={props.lessons}
+          focus={props.focus}
+          today={props.today}
+          openLesson={props.openLesson}
+          onSave={props.onSaveFocus}
+        />
+      </Suspense>
+
+      {FACULTIES.map((faculty, fi) => {
+        const facultyLessons = faculty.paths.flatMap((id) => lessonsOf(id));
+        const done = facultyLessons.filter((l) => props.lessons.lessons[l.id]?.status === "bukti-sementara").length;
+        const headMeta = pathMeta(faculty.paths[0] as PathId);
+        const open = openId === faculty.id;
+        const isFocus = faculty.paths.includes(props.plan.focus);
+        return (
+          <section key={faculty.id} aria-label={`Fakultas ${faculty.name}`} className="overflow-hidden rounded-3xl bg-[var(--surface)] shadow-sm">
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => setOpenId(open ? "" : faculty.id)}
+              className="flex w-full items-center gap-3 p-4 text-left text-white"
+              style={{ background: headMeta.color }}
+            >
+              <img src={TEACHER_AVATAR[headMeta.teacher]} alt="" className="h-12 w-12 shrink-0 rounded-2xl object-cover" width={48} height={48} />
+              <span className="min-w-0 flex-1">
+                <span className="font-display block text-lg font-bold leading-tight">
+                  Fakultas {fi + 1} · {faculty.name}
+                  {isFocus ? " · fokusmu" : ""}
+                </span>
+                <span className="block text-sm font-semibold opacity-90">
+                  Program: {faculty.program} · {done}/{facultyLessons.length} bukti sementara
+                </span>
+              </span>
+              <ChevronDown size={24} aria-hidden className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+
+            {open && (
+              <div className="space-y-4 p-4">
+                <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
+                  Tahap 1 · Fondasi — bermateri penuh. Urutan bab adalah prasyarat yang disarankan, bukan kunci: bab boleh dibuka tidak berurutan bila kemampuan awalmu sudah di atasnya, tapi bukti tetap hanya dari cek, penjelasan, praktik, dan ulangan.
+                </p>
+                {faculty.paths.map((pathId) => {
+                  const meta = pathMeta(pathId);
+                  const list = lessonsOf(pathId);
+                  return (
+                    <div key={pathId}>
+                      <h3 className="font-display text-base font-bold" style={{ color: meta.color }}>
+                        Modul: {meta.name} · bersama {meta.teacher}
+                      </h3>
+                      <p className="text-sm font-semibold text-[var(--dim)]">{meta.short}</p>
+                      <p className="mt-0.5 text-xs font-extrabold text-[var(--dim)]">{DEPTH_NOTE[pathId]}</p>
+                      <ol className="relative mt-3 space-y-2.5 border-l-4 border-dashed pl-0" style={{ borderColor: meta.color }}>
+                        {list.map((lesson, i) => {
+                          const p = props.lessons.lessons[lesson.id];
+                          const prereq = i > 0 ? list[i - 1] : undefined;
+                          const doneLesson = p?.status === "bukti-sementara";
+                          const weak = p?.status === "perlu-diulang";
+                          return (
+                            <li key={lesson.id} className="relative pl-8">
+                              <span
+                                aria-hidden
+                                className="font-display absolute -left-[18px] top-3 flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold text-white ring-4 ring-[var(--surface)]"
+                                style={{ background: doneLesson ? "var(--green)" : weak ? "var(--amber)" : meta.color }}
+                              >
+                                {doneLesson ? <Check size={16} aria-hidden /> : i + 1}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => props.openLesson(lesson.id)}
+                                className="w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 text-left"
+                              >
+                                <span className="font-display block text-base font-bold leading-snug">
+                                  Bab {i + 1}. {lesson.title}
+                                </span>
+                                <span className="block text-sm font-semibold text-[var(--dim)]">{lesson.goal}</span>
+                                <span className="mt-1 block text-xs font-extrabold text-[var(--dim)]">
+                                  ±{lesson.minutes} menit{videoOf(lesson.id) ? ` · video ${videoOf(lesson.id)?.duration}` : ""} · {statusLabel(p)}
+                                  {prereq ? ` · prasyarat disarankan: “${prereq.title}”` : " · bab pembuka, tanpa prasyarat"}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                      {pathId === "kendali" && (
+                        <button
+                          type="button"
+                          onClick={props.openModule}
+                          className="mt-3 w-full rounded-3xl border-2 border-dashed border-[var(--accent)] bg-[var(--surface-2)] p-4 text-left"
+                        >
+                          <span className="font-display block text-base font-bold">Modul mendalam: Menang Melawan Penundaan</span>
+                          <span className="block text-sm font-semibold text-[var(--dim)]">
+                            Empat konsep prokrastinasi dengan diagnosis, bukti per konsep, dan ulangan tertunda bersama Saka.
+                          </span>
+                        </button>
+                      )}
+                      {meta.reference && (
+                        <a
+                          href={meta.reference.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block min-h-11 py-2 text-sm font-extrabold text-[var(--accent)] underline"
+                        >
+                          {meta.reference.label} (alat bantu opsional)
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+                <p className="rounded-2xl bg-[var(--surface-2)] px-4 py-3 text-sm font-bold text-[var(--dim)]">
+                  {faculty.nextStage}. Yang tampil di atas adalah yang benar-benar terisi penuh.
+                </p>
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------- Bukti ----------------
+
+function Bukti(props: {
+  profile: Profile;
+  plan: Plan;
+  lessons: LessonsState;
+  companion: Companion;
+  progress: Progress | null;
+  reviews: Lesson[];
+  upcoming: { lesson: Lesson; due: string }[];
+  openLesson: (id: string, review?: boolean) => void;
+  onEditProfile: () => void;
+  onExport: () => void;
+  exporting: boolean;
+  onDeleteAll: () => void;
+}) {
+  const entries = LESSONS.map((l) => ({ lesson: l, p: props.lessons.lessons[l.id] })).filter(
+    (e): e is { lesson: Lesson; p: LessonProgress } => Boolean(e.p),
+  );
+  const bukti = entries.filter((e) => e.p.status === "bukti-sementara");
+  const weak = entries.filter((e) => e.p.status === "perlu-diulang");
+  const skipped = entries.filter((e) => e.p.status === "dilewati");
+  const practices = entries.filter((e) => e.p.practice === "selesai");
+  const daysChecked = Object.keys(props.companion.days).length;
+  const levelCounts = LEVEL_ORDER.map((lv) => ({
+    level: lv,
+    count: entries.filter((e) => deriveLevel(e.p) === lv).length,
+  }));
+  const explainGood = entries.filter((e) => e.p.explainClass === "bukti-sementara").length;
+  const explainPartial = entries.filter((e) => e.p.explainClass === "paham-tapi-kurang-tepat").length;
+
+  return (
+    <div className="space-y-5 pb-4">
+      <header>
+        <h1 className="font-display text-3xl font-bold">Bukti Perubahan</h1>
+        <p className="font-bold text-[var(--dim)]">Bukan XP, bukan klik — bukti dari cek, penjelasanmu, praktik nyata, dan ulangan tertunda.</p>
+      </header>
+
+      <div className="grid grid-cols-2 gap-3">
+        {(
+          [
+            [String(bukti.length), "pelajaran bukti sementara"],
+            [String(practices.length), "praktik nyata selesai"],
+            [String(weak.length), "perlu diulang"],
+            [String(daysChecked), "hari cek kondisi"],
+          ] as [string, string][]
+        ).map(([num, label]) => (
+          <div key={label} className="rounded-3xl bg-[var(--surface)] p-4 text-center shadow-sm">
+            <p className="font-display text-3xl font-bold text-[var(--accent)]">{num}</p>
+            <p className="text-sm font-extrabold text-[var(--dim)]">{label}</p>
+          </div>
+        ))}
+      </div>
+
+      <section aria-label="Tingkat bukti" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+        <h2 className="font-display text-lg font-bold">Tingkat bukti per pelajaran</h2>
+        <p className="mt-1 text-sm font-bold text-[var(--dim)]">
+          Naik tingkat hanya dari cek mandiri, penjelasan sendiri, ulangan berjeda, dan praktik nyata — skip, tunda, dan klik selesai tidak menaikkan apa pun.
+        </p>
+        <ul className="mt-3 space-y-2">
+          {levelCounts.map(({ level, count }) => (
+            <li key={level} className="flex items-center justify-between gap-3 font-semibold">
+              <span>{LEVEL_LABEL[level]}</span>
+              <span className="font-display text-lg font-bold text-[var(--accent)]">{count}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-3 font-semibold">
+          Jelaskan kembali tercatat terpisah dari praktik: {explainGood} bukti sementara, {explainPartial} paham sebagian, {practices.length} praktik nyata selesai.
+        </p>
+      </section>
+
+      {props.upcoming.length > 0 && (
+        <section aria-label="Jadwal ulangan berikutnya" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+          <h2 className="font-display text-lg font-bold">Jadwal ulangan berjeda berikutnya</h2>
+          <ul className="mt-2 space-y-1.5 font-semibold">
+            {props.upcoming.slice(0, 6).map(({ lesson, due }) => (
+              <li key={lesson.id} className="flex items-center justify-between gap-3">
+                <span>{lesson.title}</span>
+                <span className="shrink-0 text-sm font-extrabold text-[var(--dim)]">{prettyDateId(due)}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-sm font-bold text-[var(--dim)]">
+            Ulangan yang ditunda tetap muncul pada tanggal barunya; yang lulus dijadwalkan lagi dengan jeda lebih panjang.
+          </p>
+        </section>
+      )}
+
+      {props.reviews.length > 0 && (
+        <section aria-label="Ulangan tertunda" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+          <h2 className="font-display text-lg font-bold">Ulangan tertunda menunggu</h2>
+          <div className="mt-3 space-y-2.5">
+            {props.reviews.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                onClick={() => props.openLesson(l.id, true)}
+                className="flex min-h-11 w-full items-center justify-between gap-2 rounded-2xl bg-[var(--surface-2)] px-4 py-3 text-left font-bold"
+              >
+                {l.title}
+                <RotateCcw size={19} aria-hidden className="shrink-0 text-[var(--accent)]" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {weak.length > 0 && (
+        <section aria-label="Materi lemah" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+          <h2 className="font-display text-lg font-bold">Yang perlu diulang (Guru mengingat ini)</h2>
+          <ul className="mt-2 space-y-2">
+            {weak.map(({ lesson, p }) => (
+              <li key={lesson.id}>
+                <button type="button" onClick={() => props.openLesson(lesson.id)} className="min-h-11 w-full text-left font-bold text-[var(--accent)] underline">
+                  {lesson.title}
+                </button>
+                {p.obstacle && <span className="block text-sm font-semibold text-[var(--dim)]">Hambatanmu waktu itu: {p.obstacle}</span>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {practices.length > 0 && (
+        <section aria-label="Praktik nyata" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+          <h2 className="font-display text-lg font-bold">Praktik nyata yang sudah jalan</h2>
+          <ul className="mt-2 space-y-1.5 font-semibold">
+            {practices.map(({ lesson }) => (
+              <li key={lesson.id} className="flex gap-2">
+                <Check size={19} aria-hidden className="mt-0.5 shrink-0 text-[var(--green)]" />
+                {lesson.practice}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {skipped.length > 0 && (
+        <p className="rounded-3xl bg-[var(--surface-2)] px-5 py-4 font-semibold">
+          {skipped.length} pelajaran dilewati tercatat jujur tanpa bukti — bisa dibuka lagi kapan pun dari Jalur.
+        </p>
+      )}
+
+      {props.progress && (
+        <section aria-label="Modul mendalam" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+          <h2 className="font-display text-lg font-bold">Modul mendalam: Menang Melawan Penundaan</h2>
+          <p className="mt-1 font-semibold">
+            Bukti konsep: {props.progress.evidence}/4 · tingkat: {EVIDENCE_NAMES[Math.min(props.progress.evidence, 4)]}
+            {props.progress.weak.length > 0 ? ` · lemah di: ${props.progress.weak.join(", ")}` : ""}
+          </p>
+        </section>
+      )}
+
+      <PlanCard profile={props.profile} plan={props.plan} />
+      <GhostButton onClick={props.onEditProfile}>Ubah profil & rencanaku</GhostButton>
+
+      <section aria-label="Data saya" className="space-y-3 rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+        <h2 className="font-display text-lg font-bold">Dataku</h2>
+        <p className="font-semibold text-[var(--dim)]">
+          Profil, bukti pelajaran, dan cek kondisi tersimpan di ruangan ini. Ekspor atau hapus kapan pun.
+        </p>
+        <button
+          type="button"
+          disabled={props.exporting}
+          onClick={props.onExport}
+          className="font-display flex w-full items-center justify-center gap-2 rounded-3xl border-2 border-[var(--border)] py-3.5 font-bold disabled:opacity-50"
+        >
+          <Download size={20} aria-hidden /> {props.exporting ? "Mengekspor…" : "Ekspor data (JSON)"}
+        </button>
+        <button
+          type="button"
+          onClick={props.onDeleteAll}
+          className="font-display flex w-full items-center justify-center gap-2 rounded-3xl border-2 border-red-300 py-3.5 font-bold text-red-700 dark:text-red-300"
+        >
+          <Trash2 size={20} aria-hidden /> Hapus semua data
+        </button>
+      </section>
+
+      <div className="flex items-center gap-3 px-1">
+        <img src={sakaAvatar} alt="Saka si serigala, pendampingmu" className="h-11 w-11 rounded-2xl object-cover" width={44} height={44} />
+        <p className="text-sm font-bold text-[var(--dim)]">
+          Kita tidak mengubah hidup dalam sehari. Satu langkah terkecil hari ini, ulangan besok, lalu ulangi.
+        </p>
+      </div>
+      <p className="px-1 pb-2 text-center text-xs font-bold text-[var(--dim)]">
+        Personal Life Academy · versi 1.3.0
+      </p>
+    </div>
+  );
+}

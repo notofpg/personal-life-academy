@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.vercel/
+.env
+.env.*
+!.env.example
+*.local
+.DS_Store
+# Hasil scripts/materialize-images.mjs dari assets-src/*.b64
+public/img/
+deploy-tar/
+deploy-parts/

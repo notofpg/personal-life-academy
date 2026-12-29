@@ -1,0 +1,53 @@
+# Personal Life Academy
+
+Pendamping perubahan pribadi — sekolah kehidupan untuk satu murid:
+cek kondisi hari ini, satu langkah terkecil, ajaran pendek dari guru
+pendamping (Saka, Bibo, Qori), praktik nyata, refleksi, rencana
+jika–maka, ulangan berjeda, dan bukti perubahan berjenjang tanpa
+progres palsu (tanpa XP, tanpa streak yang menghukum).
+
+**Versi 1.3.0** (label versi juga tampil di tab Bukti dalam aplikasi).
+Live di https://personal-life-academy.vercel.app
+
+## Versi web mandiri ini
+
+Repo ini adalah versi web mandiri dari Space Personal Life Academy,
+dibangun dari sumber yang sama:
+
+- Materi, kurikulum, sesi Guru, jalur fokus 4 minggu, dan UI disalin
+  apa adanya dari sumber Space lewat `npm run sync`
+  (`scripts/sync-from-space.mjs`). Gambar yang sama disimpan sebagai
+  teks base64 di `assets-src/*.webp.b64` dan ditulis kembali menjadi
+  `public/img/*.webp` oleh `scripts/materialize-images.mjs` sebelum
+  dev/build (hasilnya tidak di-commit).
+- Tidak ada akun. Profil, bukti pelajaran, praktik, dan cek kondisi
+  tersimpan di `localStorage` browser pengguna sendiri. Ekspor JSON
+  dan hapus semua data tersedia di tab Bukti.
+- Guru AI berjalan lewat endpoint server `api/guru.js` (Vercel
+  Function). Pemilik memasang `GEMINI_API_KEY_1` di Environment
+  Variables Vercel; key tidak pernah masuk kode, repo, atau browser.
+  Bila key belum dipasang, penilaian "jelaskan kembali", tanya guru,
+  dan tanggapan hambatan memakai rubrik/jawaban lokal dari materi
+  pelajaran, berlabel jujur di layar ("penilaian lokal (Guru AI
+  tidak terjangkau)") — bukan pura-pura AI.
+- Tidak ada API key, token, atau data pribadi siapa pun di repo ini.
+
+## Menjalankan
+
+```bash
+npm install
+npm run dev      # pengembangan
+npm run build    # gambar + tsc --noEmit + vite build -> dist/
+```
+
+Deploy: Vercel (framework Vite, lihat `vercel.json`).
+
+## Batas jujur
+
+- Materi fondasi 8 fakultas (44 pelajaran penuh) + satu jalur fokus
+  4 minggu; tahap lanjutan yang belum bermateri ditandai apa adanya
+  di dalam aplikasi, tidak dipalsukan.
+- Bukan diagnosis medis/psikologis, bukan nasihat keuangan pribadi,
+  bukan fatwa. Batas aman itu ditulis di dalam aplikasi.
+- Data hanya ada di browser yang dipakai; ganti browser/HP berarti
+  mulai dari profil baru kecuali mengekspor dan menyimpan JSON-nya.
