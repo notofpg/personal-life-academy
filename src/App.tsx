@@ -23,7 +23,7 @@ import type { Progress } from "./module";
 import { DEPTH_NOTE, FACULTIES, LESSONS, PATH_META, lessonById, lessonsOf, pathMeta, type Lesson, type PathId } from "./curriculum";
 import { OBSTACLE_LABEL, buildPlan, type Plan, type Profile, type ProfilePathId } from "./plan";
 import type { LessonProgress, LessonsState } from "./lesson";
-import { LEVEL_LABEL, LEVEL_ORDER, deriveLevel, prettyDateId, todayStep } from "./evidence";
+import { LEVEL_LABEL, LEVEL_ORDER, deriveLevel, prettyDateId, reviewQueue, todayStep } from "./evidence";
 import { BigButton, Chip, GhostButton, TeacherBubble, TEACHER_AVATAR } from "./ui";
 import type { FocusState } from "./focus";
 
@@ -117,7 +117,10 @@ function statusLabel(p: LessonProgress | undefined): string {
   if (!p) return "Belum dimulai";
   const level = deriveLevel(p);
   const levelText = level ? LEVEL_LABEL[level] : "Sedang berjalan";
-  if (p.status === "dilewati") return "Dilewati (tanpa bukti)";
+  if (p.status === "dilewati")
+    return p.reviewDue
+      ? `Dilewati (tanpa bukti) · ulangan ${prettyDateId(p.reviewDue)}`
+      : "Dilewati (tanpa bukti) · ulangan hari ini";
   if (p.status === "perlu-diulang") return `${levelText} · perlu diulang`;
   if (p.reviewDue) return `${levelText} · ulangan ${prettyDateId(p.reviewDue)}`;
   return levelText;
@@ -141,27 +144,15 @@ function nextLesson(plan: Plan, lessons: LessonsState): Lesson {
 function dueReviews(lessons: LessonsState, today: string): Lesson[] {
   // Ulangan muncul lagi pada tanggalnya walau pernah lulus/ditunda:
   // reviewDone hanya berarti pernah lulus, bukan selesai selamanya.
-  // Data lama yang rusak oleh bug tunda (reviewDone=true + reviewDue terisi)
-  // ikut pulih karena tanggalnya sudah lewat.
-  return LESSONS.filter((l) => {
-    const p = lessons.lessons[l.id];
-    return (
-      p &&
-      p.reviewDue &&
-      p.reviewDue <= today &&
-      p.status !== "dilewati" &&
-      (p.lastReviewDate ?? "") < p.reviewDue
-    );
-  });
+  // Pelajaran yang dilewati juga masuk antrean pada tanggalnya — sesi
+  // yang dilewati dijanjikan diulang besok, bukan dibuang dari jadwal.
+  // Data lama yang rusak oleh bug tunda (reviewDone=true + reviewDue
+  // terisi) ikut pulih karena tanggalnya sudah lewat.
+  return reviewQueue(LESSONS, lessons.lessons, today).due;
 }
 
 function upcomingReviews(lessons: LessonsState, today: string): { lesson: Lesson; due: string }[] {
-  return LESSONS.filter((l) => {
-    const p = lessons.lessons[l.id];
-    return p && p.reviewDue && p.reviewDue > today && p.status !== "dilewati";
-  })
-    .map((lesson) => ({ lesson, due: (lessons.lessons[lesson.id] as LessonProgress).reviewDue }))
-    .sort((a, b) => a.due.localeCompare(b.due));
+  return reviewQueue(LESSONS, lessons.lessons, today).upcoming;
 }
 
 export function App() {
@@ -1598,7 +1589,7 @@ function Bukti(props: {
         </p>
       </div>
       <p className="px-1 pb-2 text-center text-xs font-bold text-[var(--dim)]">
-        Personal Life Academy · versi 1.3.1
+        Personal Life Academy · versi 1.3.2
       </p>
     </div>
   );

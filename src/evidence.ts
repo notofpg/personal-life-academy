@@ -168,6 +168,59 @@ export function postponeReview(today: string, days: 1 | 3): { reviewDue: string;
   return { reviewDue, label: prettyDateId(reviewDue) };
 }
 
+// ---------- Antrean ulangan ----------
+// Pelajaran yang dilewati TETAP masuk antrean: sesi yang dilewati memang
+// dijanjikan diulang besok dari versi terkecil, jadi status "dilewati"
+// tidak boleh menyaring pelajaran keluar dari jadwal. Yang menentukan
+// hanya tanggalnya dan apakah jadwal itu sudah pernah dikerjakan
+// (lastReviewDate mencapai reviewDue = jadwal itu sudah terpakai,
+// tidak dimunculkan lagi sebagai duplikat).
+export interface ReviewQueueProg {
+  status: string;
+  reviewDue: string;
+  lastReviewDate?: string;
+}
+
+export function isReviewDue(p: ReviewQueueProg | undefined, today: string): boolean {
+  if (!p) return false;
+  // Data lama yang dilewati tanpa tanggal (sebelum jadwal tersimpan)
+  // dipulihkan ke antrean hari ini, bukan hilang diam-diam.
+  if (!p.reviewDue) return p.status === "dilewati";
+  return p.reviewDue <= today && (p.lastReviewDate ?? "") < p.reviewDue;
+}
+
+export function isReviewUpcoming(p: ReviewQueueProg | undefined, today: string): boolean {
+  if (!p || !p.reviewDue) return false;
+  return p.reviewDue > today && (p.lastReviewDate ?? "") < p.reviewDue;
+}
+
+/**
+ * Antrean ulangan dari daftar pelajaran + progres tersimpan.
+ * Satu pelajaran muncul paling banyak sekali (id dideduplikasi),
+ * yang belum jatuh tempo hanya ada di `upcoming`, bukan di `due`.
+ */
+export function reviewQueue<T extends { id: string }>(
+  lessons: readonly T[],
+  progress: Record<string, ReviewQueueProg | undefined>,
+  today: string,
+): { due: T[]; upcoming: { lesson: T; due: string }[] } {
+  const seen = new Set<string>();
+  const due: T[] = [];
+  const upcoming: { lesson: T; due: string }[] = [];
+  for (const lesson of lessons) {
+    if (seen.has(lesson.id)) continue;
+    seen.add(lesson.id);
+    const p = progress[lesson.id];
+    if (isReviewDue(p, today)) {
+      due.push(lesson);
+    } else if (isReviewUpcoming(p, today) && p) {
+      upcoming.push({ lesson, due: p.reviewDue });
+    }
+  }
+  upcoming.sort((a, b) => a.due.localeCompare(b.due));
+  return { due, upcoming };
+}
+
 // ---------- Langkah hari ini yang personal ----------
 
 export interface DayCondition {

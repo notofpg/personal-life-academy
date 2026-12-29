@@ -6,7 +6,7 @@ pendamping (Saka, Bibo, Qori), praktik nyata, refleksi, rencana
 jika–maka, ulangan berjeda, dan bukti perubahan berjenjang tanpa
 progres palsu (tanpa XP, tanpa streak yang menghukum).
 
-**Versi 1.3.1** (label versi juga tampil di tab Bukti dalam aplikasi).
+**Versi 1.3.2** (label versi juga tampil di tab Bukti dalam aplikasi).
 Live di https://personal-life-academy.vercel.app
 
 ## Versi web mandiri ini
