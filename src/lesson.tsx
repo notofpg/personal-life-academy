@@ -27,6 +27,7 @@ import {
   type TodayStep,
 } from "./evidence";
 import { profileContext, type Plan, type Profile } from "./plan";
+import { REVIEW_ESTIMATE, sessionSteps, type SessionMode } from "./session";
 import { BigButton, Chip, GhostButton, TeacherBubble } from "./ui";
 import { videoOf, type LessonVideo } from "./videos";
 import { ReadAloud, TeacherStage, type SpeechSegment } from "./teacher";
@@ -91,15 +92,15 @@ function localRubric(lesson: Lesson, text: string): { classification: LessonProg
 }
 
 type Step =
-  | "saka" | "tujuan" | "video" | "ajar" | "cek" | "cek2" | "tantangan" | "jelaskan" | "praktik"
-  | "simulasi" | "hambatan" | "refleksi" | "selesai" | "ulangan" | "ulangan-selesai" | "tunda-selesai";
-const STEP_ORDER: Step[] = ["saka", "tujuan", "video", "ajar", "cek", "cek2", "tantangan", "jelaskan", "praktik", "simulasi", "hambatan", "refleksi", "selesai"];
+  | "saka" | "tujuan" | "inti" | "video" | "ajar" | "cek" | "cek2" | "tantangan" | "jelaskan" | "praktik"
+  | "simulasi" | "hambatan" | "refleksi" | "penutup" | "selesai" | "ulangan" | "ulangan-selesai" | "tunda-selesai";
 const STEP_LABEL: Record<string, string> = {
   saka: "Video guru",
   tujuan: "Tujuan",
+  inti: "Konsep inti",
   video: "Video topik",
   ajar: "Belajar + mode baca",
-  cek: "Cek 1",
+  cek: "Cek pemahaman",
   cek2: "Cek skenario",
   tantangan: "Pilih banyak",
   jelaskan: "Jelaskan kembali",
@@ -107,6 +108,7 @@ const STEP_LABEL: Record<string, string> = {
   simulasi: "Simulasi",
   hambatan: "Hambatan",
   refleksi: "Refleksi",
+  penutup: "Penutup singkat",
   selesai: "Selesai",
 };
 
@@ -319,6 +321,7 @@ function MultiBlock(props: {
   seed: string;
   color: string;
   edge: string;
+  nextLabel?: string;
   onDone: () => void;
 }) {
   const shuffled = useMemo(() => shuffledMulti(props.q, props.seed), [props.q, props.seed]);
@@ -412,7 +415,7 @@ function MultiBlock(props: {
         </>
       ) : (
         <BigButton color={props.color} edge={props.edge} onClick={props.onDone}>
-          LANJUT: JELASKAN KEMBALI
+          {props.nextLabel ?? "LANJUT: JELASKAN KEMBALI"}
         </BigButton>
       )}
     </>
@@ -440,7 +443,22 @@ export function LessonSession(props: {
   const deep = deepOf(lesson.id);
   const video = videoOf(lesson.id);
   const multiQ = MULTI[lesson.id];
-  const [step, setStep] = useState<Step>(props.review ? "ulangan" : "saka");
+  // Alur mengikuti anggaran waktu + kondisi (session.ts): hari berat
+  // benar-benar 5 langkah inti, bukan 13 langkah berlabel 5 menit.
+  const mode: SessionMode = props.stepInfo.mode;
+  const ringkas = mode === "ringkas";
+  const lengkap = mode === "lengkap";
+  const stepOrder = sessionSteps(mode, lesson.path === "komunikasi") as Step[];
+  const afterPraktik: Step = ringkas
+    ? "penutup"
+    : lengkap
+      ? lesson.path === "komunikasi"
+        ? "simulasi"
+        : "hambatan"
+      : "refleksi";
+  const [step, setStep] = useState<Step>(
+    props.review ? "ulangan" : ringkas ? "inti" : lengkap ? "saka" : "tujuan",
+  );
   const [askOpen, setAskOpen] = useState(false);
   const askRef = useRef<HTMLDivElement>(null);
   const [prog, setProg] = useState<LessonProgress>(props.existing ?? freshLessonProgress());
@@ -467,6 +485,7 @@ export function LessonSession(props: {
   const [dialogText, setDialogText] = useState("");
   const [dialogResult, setDialogResult] = useState<{ cls: string; feedback: string; mode: string } | null>(null);
   const [ajarPage, setAjarPage] = useState(0);
+  const [penutupPilihan, setPenutupPilihan] = useState<"" | "lanjut" | "kecilkan" | "belum">("");
 
   // Setiap langkah baru mulai dari atas: tombol LANJUT ada di bawah, dan
   // tanpa ini pemula mendarat di tengah langkah berikutnya dan mengira
@@ -635,7 +654,7 @@ export function LessonSession(props: {
     setJudging(false);
   };
 
-  const stepIdx = STEP_ORDER.filter((x) => x !== "simulasi" || lesson.path === "komunikasi").indexOf(step);
+  const stepIdx = stepOrder.indexOf(step);
   const level = deriveLevel(prog);
   // Memori pembelajaran: kelemahan/hambatan/praktik gagal sebelumnya
   // mengubah sesi ini secara terlihat, bukan sekadar disimpan.
@@ -654,8 +673,8 @@ export function LessonSession(props: {
       ? whyThisLesson({ profile: props.profile, plan: props.plan, lesson })
       : `Pelajaran ini bagian dari jalur ${meta.name}, disusun berurutan dari dasar supaya tidak ada fondasi yang terlewat.`,
     memoryNotes[0] ??
-      `Kondisimu hari ini kubaca sebagai ${props.conditionLabel}, jadi sesinya ±${props.stepInfo.minutes} menit (${props.stepInfo.sizeLabel}). Praktik nyatanya: ${props.stepInfo.practiceText}`,
-    `Alurnya: cek awal dengan bahasamu, video topik, belajar — bisa kubacakan lewat mode baca — lalu cek pemahaman, tantangan pilih banyak, jelaskan kembali, dan praktik. Bingung di tengah? Ketuk Tanya ${meta.teacher} bebas di batang bawah; aku menjawab dengan konteks materimu dan hidupmu. Siap? Kita mulai pelan-pelan.`,
+      `Kondisimu hari ini kubaca sebagai ${props.conditionLabel}, jadi sesinya ${props.stepInfo.estimateLabel} (${props.stepInfo.sizeLabel}, ${props.stepInfo.stepCount} langkah). Praktik nyatanya: ${props.stepInfo.practiceText}`,
+    `Alurnya ${props.stepInfo.estimateLabel}: ${props.stepInfo.flowLabel.toLowerCase()}. Bingung di tengah? Ketuk Tanya ${meta.teacher} bebas di batang bawah; aku menjawab dengan konteks materimu dan hidupmu. Siap? Kita mulai pelan-pelan.`,
   ];
 
   const readSegments: SpeechSegment[] = [
@@ -706,22 +725,29 @@ export function LessonSession(props: {
         </p>
         <h1 className="font-display mt-1 text-2xl font-bold leading-tight">{lesson.title}</h1>
         <p className="mt-1 text-sm font-bold opacity-90">
-          Sesi ±{props.stepInfo.minutes} menit untuk kondisimu hari ini ({props.stepInfo.sizeLabel})
+          {props.review
+            ? `Ulangan ${REVIEW_ESTIMATE.estimateLabel} dari ingatan`
+            : `Sesi di aplikasi ${props.stepInfo.estimateLabel} · ${props.stepInfo.stepCount} langkah (${props.stepInfo.sizeLabel})`}
           {props.existing && level ? ` · bukti sekarang: ${LEVEL_LABEL[level]}` : ""}
         </p>
+        {ringkas && !props.review && (
+          <p className="mt-1 text-sm font-bold opacity-90">
+            Hari berat: intinya saja yang wajib. Materi lengkap, video, dan jelaskan kembali tetap bisa dibuka sebagai opsional — tidak masuk janji waktu dan tidak memberi bukti bila dilewati.
+          </p>
+        )}
       </div>
 
       {!props.review && stepIdx >= 0 && (
-        <div className="mt-4" aria-label={`Langkah sesi ${stepIdx + 1} dari ${STEP_ORDER.filter((x) => x !== "simulasi" || lesson.path === "komunikasi").length}: ${step === "saka" ? `Video ${meta.teacher}` : STEP_LABEL[step]}`}>
+        <div className="mt-4" aria-label={`Langkah sesi ${stepIdx + 1} dari ${stepOrder.length}: ${step === "saka" ? `Video ${meta.teacher}` : STEP_LABEL[step]}`}>
           <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
-            Langkah {stepIdx + 1} dari {STEP_ORDER.filter((x) => x !== "simulasi" || lesson.path === "komunikasi").length} · {step === "saka" ? `Video ${meta.teacher}` : STEP_LABEL[step]}
+            Langkah {stepIdx + 1} dari {stepOrder.length} · {step === "saka" ? `Video ${meta.teacher}` : STEP_LABEL[step]} · sesi {props.stepInfo.estimateLabel}
           </p>
           <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]" aria-hidden>
             <div
               className="h-full rounded-full transition-all"
               style={{
                 background: meta.color,
-                width: `${Math.round(((stepIdx + 1) / STEP_ORDER.filter((x) => x !== "simulasi" || lesson.path === "komunikasi").length) * 100)}%`,
+                width: `${Math.round(((stepIdx + 1) / stepOrder.length) * 100)}%`,
               }}
             />
           </div>
@@ -743,6 +769,63 @@ export function LessonSession(props: {
             </BigButton>
             <GhostButton onClick={() => setStep("tujuan")}>
               Lewati video {meta.teacher}, langsung tujuan
+            </GhostButton>
+          </>
+        )}
+
+        {step === "inti" && (
+          <>
+            <TeacherBubble
+              teacher={meta.teacher}
+              text={`${props.stepInfo.teacherNote} Satu konsep saja hari ini, tapi benar-benar kita pegang: ${lesson.goal}`}
+            />
+            <section aria-label="Konsep inti" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+              <h2 className="font-display text-lg font-bold">Konsep intinya</h2>
+              <p className="mt-2 font-semibold leading-relaxed">{lesson.teach[0]}</p>
+              {deep && (
+                <p className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-semibold leading-relaxed">
+                  Ringkasnya: {deep.summary}
+                </p>
+              )}
+              <p className="mt-3 font-semibold leading-relaxed">{lesson.myth}</p>
+            </section>
+            <details className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+              <summary className="font-display min-h-11 cursor-pointer text-base font-bold">
+                Materi lengkapnya tetap ada di sini (opsional, +±3 menit)
+              </summary>
+              <div className="mt-3 space-y-3 font-semibold leading-relaxed">
+                {lesson.teach.slice(1).map((para, i) => (
+                  <p key={i}>{para}</p>
+                ))}
+                {deep && (
+                  <>
+                    <dl className="space-y-2">
+                      {deep.terms.map(([term, def]) => (
+                        <div key={term}>
+                          <dt className="font-display font-bold">{term}</dt>
+                          <dd className="text-[var(--dim)]">{def}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    <ol className="list-decimal space-y-1.5 pl-5">
+                      {deep.steps.map((s2, i) => (
+                        <li key={i}>{s2}</li>
+                      ))}
+                    </ol>
+                    <p>{deep.caseText}</p>
+                  </>
+                )}
+                <p>{lesson.example}</p>
+                <p className="text-xs font-bold text-[var(--dim)]">
+                  Tidak membukanya hari ini tidak apa-apa: ia tetap tersedia di pelajaran ini dan ulangan besok menanyakan intinya dari ingatan.
+                </p>
+              </div>
+            </details>
+            <BigButton color={meta.color} edge={meta.edge} onClick={() => setStep("cek")}>
+              SUDAH KUBACA, CEK PEMAHAMANKU
+            </BigButton>
+            <GhostButton onClick={() => finish({ check: "skip", check2: "skip", explainClass: "skip", practice: "dilewati" })}>
+              Lewati pelajaran ini (tanpa bukti)
             </GhostButton>
           </>
         )}
@@ -772,8 +855,13 @@ export function LessonSession(props: {
               <h2 className="font-display text-lg font-bold">Sebelum kuajarkan, jawab dulu dengan bahasamu</h2>
               <p className="mt-1 font-semibold">{lesson.explain.prompt}</p>
               <p className="mt-1 text-sm font-bold text-[var(--dim)]">
-                Ini cek pengetahuan awal yang nyata: jawabanmu kubaca, lalu cara mengajarku berubah karenanya — dari dasar penuh, dari contoh, atau langsung tantangan. Belum tahu juga jawaban yang jujur dan berguna.
+                Ini cek pengetahuan awal yang nyata: jawabanmu menentukan cara mengajarku — dari dasar penuh, dari contoh, atau langsung tantangan. Pilih cepat satu ketuk, atau tulis dengan bahasamu di bawah. Belum tahu juga jawaban yang jujur dan berguna.
               </p>
+              <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Pengetahuan awalmu">
+                <Chip label="Aku belum tahu" active={preCheck === "belum"} onClick={() => { setPreCheck("belum"); setPreFeedback("Baik, jujur belum tahu — itu titik mulai terbaik. Kita mulai benar-benar dari dasar: istilah dulu, lalu konsepnya pelan-pelan."); }} />
+                <Chip label="Pernah dengar, belum bisa" active={preCheck === "pernah"} onClick={() => { setPreCheck("pernah"); setPreFeedback("Sebagian sudah pernah kamu dengar. Kita mulai dari contoh nyata supaya yang pernah didengar jadi bisa dipakai, lalu konsepnya diluruskan."); }} />
+                <Chip label="Sudah bisa menjelaskan" active={preCheck === "bisa"} onClick={() => { setPreCheck("bisa"); setPreFeedback("Kamu merasa sudah bisa. Materi kubuka ringkas, lalu buktikan di cek tanpa petunjuk — buktinya dari sana, bukan dari pengakuan ini."); }} />
+              </div>
               <label className="mt-3 block">
                 <span className="sr-only">Jawaban awalmu sebelum diajarkan</span>
                 <textarea
@@ -829,10 +917,43 @@ export function LessonSession(props: {
                   <li key={i}>{r}</li>
                 ))}
                 <li>{props.stepInfo.windowLabel}</li>
+                <li>Alur sesi {props.stepInfo.estimateLabel}: {props.stepInfo.flowLabel}.</li>
               </ul>
             </section>
-            <BigButton color={meta.color} edge={meta.edge} disabled={!preCheck} onClick={() => setStep("video")}>
-              {preCheck ? "MULAI: NONTON VIDEO TOPIK" : "JAWAB CEK AWAL DULU DI ATAS"}
+            {mode === "standar" && (
+              <>
+                <details className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+                  <summary className="font-display min-h-11 cursor-pointer text-base font-bold">
+                    Video {meta.teacher} (opsional, +±1 menit di luar janji sesi)
+                  </summary>
+                  <div className="mt-3">
+                    <TeacherStage teacher={meta.teacher} title={lesson.title} lines={stageLines} color={meta.color} edge={meta.edge} />
+                  </div>
+                </details>
+                {video && (
+                  <details className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+                    <summary className="font-display min-h-11 cursor-pointer text-base font-bold">
+                      Video topik {video.duration} (opsional, di luar janji sesi)
+                    </summary>
+                    <p className="mb-3 mt-2 font-semibold">
+                      Dari {video.channel}: “{video.title}”. {video.why} Menonton tidak dihitung bukti; materinya tetap lengkap tanpa video.
+                    </p>
+                    <VideoCard video={video} color={meta.color} />
+                  </details>
+                )}
+              </>
+            )}
+            <BigButton
+              color={meta.color}
+              edge={meta.edge}
+              disabled={!preCheck}
+              onClick={() => { setAjarPage(0); setStep(mode === "standar" ? "ajar" : "video"); }}
+            >
+              {!preCheck
+                ? "PILIH CEK AWAL DULU DI ATAS"
+                : mode === "standar"
+                  ? "MULAI BELAJAR"
+                  : "MULAI: NONTON VIDEO TOPIK"}
             </BigButton>
             <GhostButton onClick={() => finish({ check: "skip", check2: "skip", explainClass: "skip", practice: "dilewati" })}>
               Lewati pelajaran ini (tanpa bukti)
@@ -858,8 +979,8 @@ export function LessonSession(props: {
             <TeacherBubble
               teacher={meta.teacher}
               text={`Video topiknya dari ${video.channel}: “${video.title}” (${video.duration}). ${video.why} ${
-                Number(video.duration.split(":")[0]) >= 9
-                  ? "Video ini panjang — tonton 3–5 menit pertamanya saja sudah cukup untuk sesi ini, sisanya boleh kapan pun. "
+                Number(video.duration.split(":")[0]) >= 4
+                  ? "Di dalam sesi ini cukup tonton 2–3 menit pertamanya agar janji waktunya tetap jujur; sisanya boleh kapan pun di luar sesi. "
                   : ""
               }Menonton tidak dihitung bukti dan boleh dilewati — buktinya tetap dari cek, penjelasan, dan praktikmu.`}
             />
@@ -876,12 +997,12 @@ export function LessonSession(props: {
         {step === "ajar" && (
           <>
             <ReadAloud teacher={meta.teacher} segments={readSegments} color={meta.color} edge={meta.edge} />
-            <div className="flex items-center justify-between" aria-label={`Materi bagian ${ajarPage + 1} dari 3`}>
+            <div className="flex items-center justify-between" aria-label={`Materi bagian ${ajarPage + 1} dari ${lengkap ? 3 : 2}`}>
               <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
-                Materi · bagian {ajarPage + 1} dari 3
+                Materi · bagian {ajarPage + 1} dari {lengkap ? 3 : 2}
               </p>
               <div className="flex gap-1.5" aria-hidden>
-                {[0, 1, 2].map((i) => (
+                {(lengkap ? [0, 1, 2] : [0, 1]).map((i) => (
                   <span key={i} className={`h-2.5 w-8 rounded-full ${i <= ajarPage ? "bg-[var(--accent)]" : "bg-[var(--surface-2)]"}`} />
                 ))}
               </div>
@@ -945,6 +1066,19 @@ export function LessonSession(props: {
                     </p>
                   </section>
                 )}
+                {!lengkap && (
+                  <details className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+                    <summary className="font-display min-h-11 cursor-pointer text-base font-bold">
+                      Studi kasus, yang sering keliru &amp; ringkasan (opsional, +±1 menit)
+                    </summary>
+                    <div className="mt-3 space-y-3 font-semibold leading-relaxed">
+                      {deep && <p>{deep.caseText}</p>}
+                      <p>{lesson.myth}</p>
+                      {deep && <p>Ringkasan: {deep.summary}</p>}
+                      <p className="text-xs font-bold text-[var(--dim)]">Referensi: {lesson.ref}</p>
+                    </div>
+                  </details>
+                )}
               </>
             )}
 
@@ -970,7 +1104,7 @@ export function LessonSession(props: {
               </>
             )}
 
-            {ajarPage < 2 ? (
+            {ajarPage < (lengkap ? 2 : 1) ? (
               <BigButton color={meta.color} edge={meta.edge} onClick={() => { setAjarPage(ajarPage + 1); document.querySelector("main")?.scrollTo({ top: 0 }); }}>
                 {ajarPage === 0 ? "LANJUT: CARA & CONTOH" : "LANJUT: KASUS & RINGKASAN"}
               </BigButton>
@@ -987,18 +1121,32 @@ export function LessonSession(props: {
 
         {step === "cek" && (
           <>
-            <TeacherBubble teacher={meta.teacher} text="Cek pertama: konsep intinya. Ada petunjuk bertangga; memakai petunjuk tercatat sebagai paham dengan bantuan, bukan kegagalan." />
+            <TeacherBubble
+              teacher={meta.teacher}
+              text={
+                ringkas
+                  ? "Satu cek saja di sesi ringkas ini: konsep intinya. Ada petunjuk bertangga; memakai petunjuk tercatat sebagai paham dengan bantuan, bukan kegagalan. Cek skenario dan jelaskan kembali tidak masuk sesi ini dan tidak memberi bukti — ulangan besok yang mengujinya."
+                  : "Cek pertama: konsep intinya. Ada petunjuk bertangga; memakai petunjuk tercatat sebagai paham dengan bantuan, bukan kegagalan."
+              }
+            />
             <QuestionBlock
               title="Soal cek pertama"
               q={check1}
               seed={`${lesson.id}-cek1-${attempt}`}
               color={meta.color}
               edge={meta.edge}
-              nextLabel="LANJUT: SOAL SKENARIO"
+              nextLabel={ringkas ? "LANJUT: PRAKTIK TERKECIL" : "LANJUT: SOAL SKENARIO"}
               onDone={(result, guess) => {
                 setCheckGuess(guess);
-                save({ check: result, guessFlag: guess });
-                setStep("cek2");
+                if (ringkas) {
+                  // Langkah yang tidak masuk sesi ringkas dicatat
+                  // dilewati tanpa bukti, bukan dianggap paham.
+                  save({ check: result, check2: "skip", explainClass: "skip", guessFlag: guess });
+                  setStep("praktik");
+                } else {
+                  save({ check: result, guessFlag: guess });
+                  setStep("cek2");
+                }
               }}
             />
           </>
@@ -1020,10 +1168,12 @@ export function LessonSession(props: {
               seed={`${lesson.id}-cek2-${attempt}`}
               color={meta.color}
               edge={meta.edge}
-              nextLabel="LANJUT: TANTANGAN PILIH BANYAK"
+              nextLabel={mode === "standar" ? "LANJUT: JELASKAN KEMBALI" : "LANJUT: TANTANGAN PILIH BANYAK"}
               onDone={(result, guess) => {
                 save({ check2: result, guessFlag: checkGuess && result !== "mandiri" ? true : guess });
-                setStep(multiQ ? "tantangan" : "jelaskan");
+                // Tantangan pilih banyak opsional di sesi standar
+                // (tersedia di layar selesai, +±1 menit).
+                setStep(mode !== "standar" && multiQ ? "tantangan" : "jelaskan");
               }}
             />
           </>
@@ -1041,7 +1191,8 @@ export function LessonSession(props: {
               seed={`${lesson.id}-multi-${attempt}`}
               color={meta.color}
               edge={meta.edge}
-              onDone={() => setStep("jelaskan")}
+              nextLabel={mode === "standar" ? "KEMBALI KE RINGKASAN" : undefined}
+              onDone={() => setStep(mode === "standar" ? "selesai" : "jelaskan")}
             />
           </>
         )}
@@ -1094,6 +1245,11 @@ export function LessonSession(props: {
               <section aria-label="Dialog lanjutan dengan guru" className="rounded-3xl border-2 border-[var(--accent)] bg-[var(--surface)] p-5">
                 <h2 className="font-display text-lg font-bold">{meta.teacher} bertanya lagi</h2>
                 <p className="mt-1 font-semibold leading-relaxed">{explainResult.followUp}</p>
+                {!lengkap && (
+                  <p className="mt-1 text-sm font-bold text-[var(--dim)]">
+                    Dialog lanjutan ini opsional (+±2 menit di luar janji sesi {props.stepInfo.estimateLabel}). Melewatinya tidak mengurangi bukti penjelasanmu di atas — tombol LANJUT di bawah tetap bisa diketuk.
+                  </p>
+                )}
                 <label className="mt-3 block">
                   <span className="sr-only">Jawaban dialog lanjutanmu</span>
                   <textarea
@@ -1180,11 +1336,14 @@ export function LessonSession(props: {
               <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">Praktikmu hari ini</p>
               <p className="font-display mt-1 text-xl font-bold leading-snug">{props.stepInfo.practiceText}</p>
               <p className="mt-2 text-sm font-bold opacity-90">{props.stepInfo.windowLabel}</p>
+              <p className="mt-1 text-sm font-bold opacity-90">{props.stepInfo.practiceNote}</p>
             </section>
             <section aria-label="Rencana jika maka" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
               <h2 className="font-display text-lg font-bold">Rencana jika–makamu</h2>
               <p className="mt-1 text-sm font-bold text-[var(--dim)]">
-                Ini rencana bawaan pelajaran ini, sudah terisi spesifik untukmu. Ubah kata-katanya agar cocok dengan hidupmu — tapi jangan dikosongkan.
+                {ringkas
+                  ? `Sudah terisi untukmu: ${ifTrigger || deep?.ifThen.trigger}, ${ifAction || deep?.ifThen.action}. Di hari berat tidak perlu mengeditnya — ubah hanya bila tidak cocok dengan hidupmu.`
+                  : "Ini rencana bawaan pelajaran ini, sudah terisi spesifik untukmu. Ubah kata-katanya agar cocok dengan hidupmu — tapi jangan dikosongkan."}
               </p>
               <label className="mt-3 block">
                 <span className="text-sm font-extrabold">Jika…</span>
@@ -1231,7 +1390,7 @@ export function LessonSession(props: {
                     }
                     setIfError("");
                     save({ practice: value, ifTrigger: ifTrigger.trim(), ifAction: ifAction.trim() });
-                    setStep(lesson.path === "komunikasi" ? "simulasi" : "hambatan");
+                    setStep(afterPraktik);
                   }}
                 >
                   {label}
@@ -1245,7 +1404,7 @@ export function LessonSession(props: {
                       ifTrigger: ifTrigger.trim() || deep?.ifThen.trigger || "",
                       ifAction: ifAction.trim() || deep?.ifThen.action || "",
                     });
-                    setStep(lesson.path === "komunikasi" ? "simulasi" : "hambatan");
+                    setStep(afterPraktik);
                   }}
                 >
                   {label}
@@ -1262,7 +1421,7 @@ export function LessonSession(props: {
             color={meta.color}
             edge={meta.edge}
             context={`${profileContext(props.profile)} Kondisi: ${props.conditionLabel}. ${memoryContext}`.slice(0, 600)}
-            onDone={() => setStep("hambatan")}
+            onDone={() => setStep(lengkap ? "hambatan" : "selesai")}
           />
         )}
 
@@ -1321,6 +1480,67 @@ export function LessonSession(props: {
           </>
         )}
 
+        {step === "penutup" && (
+          <>
+            <TeacherBubble
+              teacher={meta.teacher}
+              text={`Penutup singkat saja. ${lesson.reflect} Pilih yang paling jujur — pilihanmu menentukan ukuran rencana besok.`}
+            />
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Refleksi singkatmu">
+              <Chip label="Sudah jalan, lanjutkan besok" active={penutupPilihan === "lanjut"} onClick={() => setPenutupPilihan("lanjut")} />
+              <Chip label="Berat, kecilkan besok" active={penutupPilihan === "kecilkan"} onClick={() => setPenutupPilihan("kecilkan")} />
+              <Chip label="Belum jalan, coba versi terkecil" active={penutupPilihan === "belum"} onClick={() => setPenutupPilihan("belum")} />
+            </div>
+            <label className="block">
+              <span className="font-display text-base font-bold">Mau tambah satu kalimat? (boleh dikosongkan)</span>
+              <textarea
+                aria-label="Refleksi singkatmu"
+                value={reflection}
+                onChange={(e) => setReflection(e.target.value)}
+                rows={2}
+                maxLength={1000}
+                className="mt-2 w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 font-semibold"
+              />
+            </label>
+            <section aria-label="Rencana jika maka besok" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+              <h2 className="font-display text-lg font-bold">Rencana jika–maka untuk besok</h2>
+              <p className="mt-1 font-semibold">
+                {ifTrigger || deep?.ifThen.trigger},{" "}
+                {penutupPilihan === "kecilkan" || penutupPilihan === "belum"
+                  ? `maka aku ${lesson.heavy.charAt(0).toLowerCase()}${lesson.heavy.slice(1)}`
+                  : ifAction || deep?.ifThen.action}
+                .
+              </p>
+              <p className="mt-1 text-sm font-bold text-[var(--dim)]">
+                Besok ulangan {REVIEW_ESTIMATE.estimateLabel} menanyakan intinya dari ingatan dan apakah rencana ini benar-benar terjadi.
+              </p>
+            </section>
+            <BigButton
+              color={meta.color}
+              edge={meta.edge}
+              disabled={!penutupPilihan}
+              onClick={() =>
+                finish({
+                  reflection:
+                    reflection.trim() ||
+                    (penutupPilihan === "lanjut"
+                      ? "Sudah jalan, lanjutkan besok."
+                      : penutupPilihan === "kecilkan"
+                        ? "Berat, kecilkan besok."
+                        : "Belum jalan, coba versi terkecil."),
+                  ifTrigger: ifTrigger.trim() || deep?.ifThen.trigger || "",
+                  ifAction:
+                    penutupPilihan === "kecilkan" || penutupPilihan === "belum"
+                      ? `maka aku ${lesson.heavy.charAt(0).toLowerCase()}${lesson.heavy.slice(1)}`
+                      : ifAction.trim() || deep?.ifThen.action || "",
+                })
+              }
+            >
+              {penutupPilihan ? "SELESAIKAN SESI RINGKAS" : "PILIH REFLEKSI SINGKATMU DULU"}
+            </BigButton>
+          </>
+        )}
+
         {step === "refleksi" && (
           <>
             <TeacherBubble teacher={meta.teacher} text={lesson.reflect} />
@@ -1335,13 +1555,61 @@ export function LessonSession(props: {
                 className="mt-2 w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 font-semibold"
               />
             </label>
+            {!lengkap && (
+              <section aria-label="Hambatan dan target besok" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+                <h2 className="font-display text-lg font-bold">Hambatan hari ini? (boleh dikosongkan)</h2>
+                <label className="mt-2 block">
+                  <span className="sr-only">Hambatan hari ini</span>
+                  <textarea
+                    aria-label="Hambatan hari ini"
+                    value={obstacleText}
+                    onChange={(e) => setObstacleText(e.target.value)}
+                    rows={2}
+                    maxLength={500}
+                    placeholder="Misalnya: pulang kerja sudah lelah sekali…"
+                    className="w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 font-semibold"
+                  />
+                </label>
+                {sakaReply && (
+                  <>
+                    <p role="status" className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-semibold">{sakaReply}</p>
+                    {replyMode && <p className="mt-1 text-xs font-bold text-[var(--dim)]">{replyMode}</p>}
+                  </>
+                )}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <GhostButton onClick={submitObstacle}>
+                    {judging ? "GURU SEDANG MENDENGARKAN…" : "Ceritakan ke guru (opsional)"}
+                  </GhostButton>
+                </div>
+                <p className="font-display mb-2 mt-4 text-base font-bold">Target besok bagaimana?</p>
+                <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Target besok">
+                  <Chip label="Kecilkan target besok" active={adjust === "kecilkan"} onClick={() => setAdjust("kecilkan")} />
+                  <Chip label="Tetap seperti ini" active={adjust === "tetap" || adjust === ""} onClick={() => setAdjust("tetap")} />
+                  {prog.practice === "selesai" && !props.heavy && (
+                    <Chip label="Naikkan sedikit" active={adjust === "naikkan"} onClick={() => setAdjust("naikkan")} />
+                  )}
+                </div>
+                {adjust === "kecilkan" && (
+                  <p className="mt-2 font-semibold">Rencana besok menjadi versi terkecil: {lesson.heavy}</p>
+                )}
+                {adjust === "naikkan" && (
+                  <p className="mt-2 font-semibold">Rencana besok menjadi versi penuh: {lesson.practice}</p>
+                )}
+              </section>
+            )}
             <section aria-label="Rencana jika maka besok" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
               <h2 className="font-display text-lg font-bold">Rencana jika–maka untuk besok</h2>
               <p className="mt-1 font-semibold">
-                {ifTrigger || deep?.ifThen.trigger}, {ifAction || deep?.ifThen.action}.
+                {ifTrigger || deep?.ifThen.trigger},{" "}
+                {adjust === "kecilkan"
+                  ? `maka aku ${lesson.heavy.charAt(0).toLowerCase()}${lesson.heavy.slice(1)}`
+                  : adjust === "naikkan"
+                    ? `maka aku ${lesson.practice.charAt(0).toLowerCase()}${lesson.practice.slice(1)}`
+                    : ifAction || deep?.ifThen.action}
+                .
               </p>
               <p className="mt-1 text-sm font-bold text-[var(--dim)]">
-                Besok ulanganmu menanyakan apakah rencana ini benar-benar terjadi. Keputusan yang dibuat sekarang tidak perlu dinegosiasikan lagi saat kamu lelah.
+                Besok ulangan {REVIEW_ESTIMATE.estimateLabel} menanyakan apakah rencana ini benar-benar terjadi. Keputusan yang dibuat sekarang tidak perlu dinegosiasikan lagi saat kamu lelah.
               </p>
             </section>
             <BigButton
@@ -1350,8 +1618,14 @@ export function LessonSession(props: {
               onClick={() =>
                 finish({
                   reflection: reflection.trim(),
+                  obstacle: obstacleText.trim() || prog.obstacle,
                   ifTrigger: ifTrigger.trim() || deep?.ifThen.trigger || "",
-                  ifAction: ifAction.trim() || deep?.ifThen.action || "",
+                  ifAction:
+                    adjust === "kecilkan"
+                      ? `maka aku ${lesson.heavy.charAt(0).toLowerCase()}${lesson.heavy.slice(1)}`
+                      : adjust === "naikkan"
+                        ? `maka aku ${lesson.practice.charAt(0).toLowerCase()}${lesson.practice.slice(1)}`
+                        : ifAction.trim() || deep?.ifThen.action || "",
                 })
               }
             >
@@ -1385,9 +1659,9 @@ export function LessonSession(props: {
               </h2>
               <ul className="mt-2 space-y-1.5 font-semibold">
                 <li>Cek konsep: {prog.check === "mandiri" ? "benar mandiri" : prog.check === "dibantu" ? "benar dengan petunjuk" : prog.check === "belum" ? "belum tepat" : "dilewati"}</li>
-                <li>Cek skenario: {prog.check2 === "mandiri" ? "benar mandiri" : prog.check2 === "dibantu" ? "benar dengan petunjuk" : prog.check2 === "belum" ? "belum tepat" : "dilewati"}</li>
+                <li>Cek skenario: {prog.check2 === "mandiri" ? "benar mandiri" : prog.check2 === "dibantu" ? "benar dengan petunjuk" : prog.check2 === "belum" ? "belum tepat" : ringkas ? "tidak masuk sesi ringkas — tanpa bukti" : "dilewati"}</li>
                 {prog.guessFlag && <li>Catatan guru: ada jawaban yang mungkin tebakan, jadi bukti belum dihitung mandiri.</li>}
-                <li>Jelaskan kembali: {CLASS_LABEL[prog.explainClass] ?? "—"}</li>
+                <li>Jelaskan kembali: {ringkas && prog.explainClass === "skip" ? "tidak masuk sesi ringkas — tanpa bukti, diuji di ulangan besok" : (CLASS_LABEL[prog.explainClass] ?? "—")}</li>
                 <li>Praktik nyata: {prog.practice === "selesai" ? "sudah dilakukan" : prog.practice === "belum" ? "belum sempat" : "dilewati"}</li>
                 <li>Ulangan berjeda berikutnya: {prettyDateId(prog.reviewDue)}.</li>
                 {prog.ifTrigger && (
@@ -1411,6 +1685,16 @@ export function LessonSession(props: {
               <BigButton color={meta.color} edge={meta.edge} onClick={() => { if (props.nextLesson) props.onOpenLesson(props.nextLesson.id); }}>
                 LANJUT: {props.nextLesson.title.toUpperCase()}
               </BigButton>
+            )}
+            {mode === "standar" && multiQ && (
+              <GhostButton onClick={() => setStep("tantangan")}>
+                Latihan opsional: tantangan pilih banyak (+±1 menit)
+              </GhostButton>
+            )}
+            {mode !== "lengkap" && lesson.path === "komunikasi" && prog.status !== "dilewati" && (
+              <GhostButton onClick={() => setStep("simulasi")}>
+                Latihan opsional: simulasi percakapan (+±2–3 menit)
+              </GhostButton>
             )}
             <GhostButton onClick={props.onClose}>Kembali ke Beranda</GhostButton>
           </>

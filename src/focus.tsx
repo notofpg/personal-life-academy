@@ -11,6 +11,7 @@ import { Check, ChevronDown, ExternalLink, RotateCcw } from "lucide-react";
 import { lessonsOf, pathMeta } from "./curriculum";
 import { deepOf, shuffledOptions, type CheckQ } from "./deep";
 import { OBSTACLE_LABEL, type Plan, type Profile, type ProfilePathId } from "./plan";
+import { sessionPlan } from "./session";
 import { BigButton, Chip, GhostButton, TeacherBubble } from "./ui";
 import { ReadAloud, TeacherStage } from "./teacher";
 import type { LessonsState } from "./lesson";
@@ -739,7 +740,7 @@ export function focusTarget(args: {
     : "";
   return {
     target: `${base} ${obstacleAdj[profile.obstacle]}${sleepNote}`,
-    why: `Minggu ${week} jalur ${pathMeta(profile.hardest).name} · hambatan utamamu ${OBSTACLE_LABEL[profile.obstacle]} · sesi ${heavy ? plan.heavyMinutes : plan.sessionMinutes} menit${heavy ? " (hari berat)" : ""}.${abilityNote}${yesterdayNote}${goalNote}`,
+    why: `Minggu ${week} jalur ${pathMeta(profile.hardest).name} · hambatan utamamu ${OBSTACLE_LABEL[profile.obstacle]} · sesi ${heavy ? "ringkas ±4–5" : plan.sessionMinutes} menit${heavy ? " (hari berat)" : ""}.${abilityNote}${yesterdayNote}${goalNote}`,
   };
 }
 
@@ -1076,7 +1077,7 @@ export function FocusCurriculum(props: {
                           >
                             {lesson.title}
                             <span className="block text-sm font-semibold text-[var(--dim)]">
-                              {p?.status === "bukti-sementara" ? "Bukti sementara" : p?.status === "perlu-diulang" ? "Perlu diulang" : p ? "Sedang berjalan" : "Belum dimulai"} · ±{lesson.minutes} menit
+                              {p?.status === "bukti-sementara" ? "Bukti sementara" : p?.status === "perlu-diulang" ? "Perlu diulang" : p ? "Sedang berjalan" : "Belum dimulai"} · sesi {sessionPlan({ budgetMinutes: props.plan.sessionMinutes, heavy: false, komunikasi: lesson.path === "komunikasi" }).estimateLabel}
                             </span>
                           </button>
                         );

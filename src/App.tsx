@@ -1024,17 +1024,17 @@ function Beranda(props: {
         <p className="mt-1 font-semibold opacity-90">{review ? "Jawab varian soal dan jelaskan dari ingatan." : next.goal}</p>
         {!review && (
           <>
-            <p className="mt-1 text-sm font-bold opacity-90">Praktik: {stepInfo.practiceText}</p>
+            <p className="mt-1 text-sm font-bold opacity-90">Praktik nyata (di luar sesi aplikasi): {stepInfo.practiceText}</p>
           </>
         )}
         <div className="mt-3 flex flex-wrap gap-2 text-xs font-extrabold">
           <span className="rounded-full bg-white/20 px-3 py-1.5">
-            ±{stepInfo.minutes} menit · {stepInfo.sizeLabel}
+            {review ? "Ulangan ±3–4 menit" : `Sesi ${stepInfo.estimateLabel} · ${stepInfo.stepCount} langkah · ${stepInfo.sizeLabel}`}
           </span>
           <span className="rounded-full bg-white/20 px-3 py-1.5">Rebahan malam ini {plan.sleepTonight}</span>
           {!review && videoOf(next.id) && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5">
-              <Clapperboard size={13} aria-hidden /> Video {meta.teacher} + topik {videoOf(next.id)?.duration} · mode baca · Guru AI
+              <Clapperboard size={13} aria-hidden /> Video {meta.teacher} + topik {videoOf(next.id)?.duration} tersedia · mode baca · Guru AI
             </span>
           )}
         </div>
@@ -1054,7 +1054,7 @@ function Beranda(props: {
         <p className="font-display text-base font-bold">Energimu hari ini?</p>
         <p className="text-sm font-bold text-[var(--dim)]">
           {conditionChecked
-            ? `Langkahmu sekarang ukuran ${stepInfo.sizeLabel} (±${stepInfo.minutes} menit). ${stepInfo.reasons[0] ?? ""}`
+            ? `Langkahmu sekarang ukuran ${stepInfo.sizeLabel} (${stepInfo.estimateLabel}, ${stepInfo.stepCount} langkah). ${stepInfo.reasons[0] ?? ""}`
             : "Pilih satu — ukuran langkah dan praktik di atas langsung menyesuaikan."}
         </p>
         <div className="mt-2.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Energi hari ini">
@@ -1139,7 +1139,7 @@ function HariIni(props: {
       <header>
         <h1 className="font-display text-3xl font-bold">Hari Ini</h1>
         <p className="font-bold text-[var(--dim)]">
-          Sesi ±{stepInfo.minutes} menit ({stepInfo.sizeLabel}) · fokus {pathMeta(plan.focus).name}
+          Sesi {stepInfo.estimateLabel} · {stepInfo.stepCount} langkah ({stepInfo.sizeLabel}) · fokus {pathMeta(plan.focus).name}
         </p>
       </header>
 
@@ -1161,7 +1161,7 @@ function HariIni(props: {
           />
           <span className="font-semibold">
             Hari ini berat — kecilkan langkahku.
-            <span className="block text-sm font-semibold text-[var(--dim)]">Praktik memakai versi terkecil, sesi {plan.heavyMinutes} menit.</span>
+            <span className="block text-sm font-semibold text-[var(--dim)]">Sesi dipotong jadi 5 langkah inti ±4–5 menit: konsep inti, satu cek, praktik terkecil, penutup singkat. Materi lengkap tetap bisa dibuka.</span>
           </span>
         </label>
       </section>
@@ -1200,7 +1200,7 @@ function HariIni(props: {
         <h2 className="font-display mt-1 text-2xl font-bold leading-tight">{next.title}</h2>
         <p className="mt-1 font-semibold opacity-90">{next.goal}</p>
         <p className="mt-2 text-sm font-bold opacity-90">
-          Video guru → cek awal → video topik → belajar (mode baca) → 2 cek + tantangan pilih banyak → jelaskan kembali → praktik: {stepInfo.practiceText}
+          {stepInfo.flowLabel} ({stepInfo.estimateLabel} di aplikasi). Praktik nyata di luar sesi: {stepInfo.practiceText}
         </p>
       </section>
       <BigButton color={meta.color} edge={meta.edge} onClick={() => props.openLesson(next.id)}>
@@ -1358,7 +1358,7 @@ function Jalur(props: {
                                 </span>
                                 <span className="block text-sm font-semibold text-[var(--dim)]">{lesson.goal}</span>
                                 <span className="mt-1 block text-xs font-extrabold text-[var(--dim)]">
-                                  ±{lesson.minutes} menit{videoOf(lesson.id) ? ` · video ${videoOf(lesson.id)?.duration}` : ""} · {statusLabel(p)}
+                                  sesi {todayStep({ profile: props.profile, plan: props.plan, day: { energy: "", mood: "", sleep: "", heavy: false }, lesson, hour: jakartaHour() }).estimateLabel}{videoOf(lesson.id) ? ` · video opsional ${videoOf(lesson.id)?.duration}` : ""} · {statusLabel(p)}
                                   {prereq ? ` · prasyarat disarankan: “${prereq.title}”` : " · bab pembuka, tanpa prasyarat"}
                                 </span>
                               </button>
@@ -1589,7 +1589,7 @@ function Bukti(props: {
         </p>
       </div>
       <p className="px-1 pb-2 text-center text-xs font-bold text-[var(--dim)]">
-        Personal Life Academy · versi 1.3.2
+        Personal Life Academy · versi 1.4.0
       </p>
     </div>
   );

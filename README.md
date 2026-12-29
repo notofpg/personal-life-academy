@@ -6,8 +6,16 @@ pendamping (Saka, Bibo, Qori), praktik nyata, refleksi, rencana
 jika–maka, ulangan berjeda, dan bukti perubahan berjenjang tanpa
 progres palsu (tanpa XP, tanpa streak yang menghukum).
 
-**Versi 1.3.2** (label versi juga tampil di tab Bukti dalam aplikasi).
+**Versi 1.4.0** (label versi juga tampil di tab Bukti dalam aplikasi).
 Live di https://personal-life-academy.vercel.app
+
+Versi 1.4.0 (PROMPT 04): durasi sesi jujur — alur dipilih dari
+anggaran waktu dan kondisi hari ini (ringkas 5 langkah ±4–5 menit
+untuk hari berat/anggaran 5, standar 8 langkah ±9–10, standar-plus
+±12–13, lengkap ±17–18, ulangan ±3–4), langkah opsional berlabel
+tambahan menit di luar janji sesi, dan praktik nyata dilabeli
+terpisah dari sesi aplikasi. Langkah yang dilewati tidak memberi
+bukti pemahaman.
 
 ## Versi web mandiri ini
 

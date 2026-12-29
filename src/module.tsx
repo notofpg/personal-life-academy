@@ -16,6 +16,7 @@ import { api, type ApiResponse } from "./api";
 import { sakaAvatar } from "./assets-data";
 import { shuffledOptions } from "./deep";
 import { ReadAloud, TeacherStage } from "./teacher";
+import { modulePlan } from "./session";
 
 type State = ApiResponse<typeof api, "getState">;
 export type Progress = NonNullable<State["progress"]>;
@@ -506,7 +507,7 @@ export function Belajar(props: {
                   : p.step === "review"
                     ? "Ulangan tertunda"
                     : "Selesai sesi ini";
-  const totalSteps = concepts.length + 5;
+  const totalSteps = p.shortMode ? concepts.length + 3 : concepts.length + 5;
   const stepNumber =
     p.step === "intro"
       ? 0
@@ -571,7 +572,18 @@ export function Belajar(props: {
         <Intro
           p={p}
           onToggleShort={(v) => save({ ...p, shortMode: v })}
-          onStart={() => save({ ...p, step: "diagnosis" })}
+          onStart={() =>
+            save(
+              p.shortMode
+                ? {
+                    ...p,
+                    step: "concept",
+                    conceptIndex: 0,
+                    skipped: [...new Set([...p.skipped, "Diagnosis awal (mode singkat)"])],
+                  }
+                : { ...p, step: "diagnosis" },
+            )
+          }
         />
       )}
       {p.step === "diagnosis" && (
@@ -615,7 +627,10 @@ export function Belajar(props: {
               explainClass: cls,
               explainFeedback: feedback,
               explainMode: mode,
-              step: "apply",
+              step: p.shortMode ? "practice" : "apply",
+              skipped: p.shortMode
+                ? [...new Set([...p.skipped, "Latihan terapan (mode singkat)"])]
+                : p.skipped,
             })
           }
           onSkip={() =>
@@ -624,8 +639,14 @@ export function Belajar(props: {
               explainClass: "skip",
               explainFeedback: "",
               explainMode: "",
-              skipped: [...new Set([...p.skipped, "Menjelaskan kembali"])],
-              step: "apply",
+              skipped: [
+                ...new Set([
+                  ...p.skipped,
+                  "Menjelaskan kembali",
+                  ...(p.shortMode ? ["Latihan terapan (mode singkat)"] : []),
+                ]),
+              ],
+              step: p.shortMode ? "practice" : "apply",
             })
           }
         />
@@ -759,7 +780,7 @@ function Intro(props: {
       </h1>
       <p className="mt-1 font-semibold leading-relaxed text-[var(--dim)]">
         Jalur Mengendalikan Diri & Kebiasaan · bersama Saka ·{" "}
-        {props.p.shortMode ? "±7 menit (mode singkat)" : "±12 menit"} · prasyarat: tidak ada,
+        {modulePlan(props.p.shortMode).estimateLabel}{props.p.shortMode ? " (mode singkat: 2 konsep inti, tanpa diagnosis & latihan terapan)" : " (mode penuh)"} · prasyarat: tidak ada,
         mulai dari nol.
       </p>
       <div className="mt-4">
@@ -771,8 +792,12 @@ function Intro(props: {
           lines={[
             "Halo, aku Saka, gurumu di modul ini. Kita belajar melawan penundaan pelan-pelan, satu konsep tiap langkah.",
             "Bukan karena kamu malas. Menunda biasanya soal menghindari rasa tidak nyaman sesaat, lalu lega sebentar, lalu menyesal. Lingkaran itulah yang kita putus bersama.",
-            "Alurnya: diagnosis singkat supaya aku tahu titik awalmu, empat konsep dengan contoh dan analogi, kamu jelaskan kembali dengan bahasamu, praktik kecil untuk hidupmu, lalu ulangan besok sebagai bukti ingatan.",
-            "Tiap konsep bisa kubacakan lewat mode baca. Ketuk MULAI DIAGNOSIS bila siap — jujur saja, tidak ada nilai dan tidak ada hukuman di sini.",
+            props.p.shortMode
+              ? "Mode singkat ±7 menit: dua konsep inti saja, kamu jelaskan kembali, praktik kecil, lalu ulangan besok. Diagnosis dan latihan terapan dilewati tercatat tanpa bukti; dua konsep lainnya tetap ada di mode penuh."
+              : "Alurnya ±13–15 menit: diagnosis singkat supaya aku tahu titik awalmu, empat konsep dengan contoh dan analogi, kamu jelaskan kembali dengan bahasamu, latihan terapan, praktik kecil untuk hidupmu, lalu ulangan besok sebagai bukti ingatan.",
+            props.p.shortMode
+              ? "Tiap konsep bisa kubacakan lewat mode baca. Ketuk MULAI bila siap — jujur saja, tidak ada nilai dan tidak ada hukuman di sini."
+              : "Tiap konsep bisa kubacakan lewat mode baca. Ketuk MULAI DIAGNOSIS bila siap — jujur saja, tidak ada nilai dan tidak ada hukuman di sini.",
           ]}
         />
       </div>
@@ -789,7 +814,7 @@ function Intro(props: {
       </div>
 
       <BigButton onClick={props.onStart}>
-        <BookOpen size={22} aria-hidden /> MULAI DIAGNOSIS
+        <BookOpen size={22} aria-hidden /> {props.p.shortMode ? "MULAI MODE SINGKAT" : "MULAI DIAGNOSIS"}
       </BigButton>
 
       <h2 className="font-display mt-5 text-lg font-extrabold">Peta perjalananmu</h2>
@@ -833,7 +858,7 @@ function Intro(props: {
         style={{ "--btn-edge": props.p.shortMode ? "#92400e" : "var(--border)" } as CSSProperties}
       >
         <Clock3 size={20} aria-hidden />
-        {props.p.shortMode ? "Mode singkat aktif (2 konsep inti)" : "Waktu sempit? Pakai mode singkat"}
+        {props.p.shortMode ? "Mode singkat aktif (±7 menit, 2 konsep inti)" : "Waktu sempit? Pakai mode singkat ±7 menit"}
       </button>
 
       <details className="mt-5 rounded-3xl bg-[var(--surface)] p-4">

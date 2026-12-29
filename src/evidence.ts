@@ -6,6 +6,7 @@
 
 import type { Lesson } from "./curriculum";
 import { OBSTACLE_LABEL, type Plan, type Profile } from "./plan";
+import { sessionPlan, type SessionMode } from "./session";
 
 export type Level = "belum" | "dibantu" | "mandiri" | "ingat" | "menerapkan";
 
@@ -231,9 +232,18 @@ export interface DayCondition {
 }
 
 export interface TodayStep {
+  /** Batas atas janji waktu sesi (dari estimasi langkah nyata). */
   minutes: number;
+  /** Label janji jujur, mis. "±4–5 menit". */
+  estimateLabel: string;
+  /** Alur sesi yang benar-benar akan dilewati. */
+  mode: SessionMode;
+  stepCount: number;
+  flowLabel: string;
   sizeLabel: string;
   practiceText: string;
+  /** Pemisahan jujur: janji waktu = sesi di aplikasi; praktik nyata di luar itu. */
+  practiceNote: string;
   teacherNote: string;
   exampleNote: string;
   windowLabel: string;
@@ -272,22 +282,31 @@ export function todayStep(args: {
   const heavy = day.heavy || energyLow || sleepBad || moodHeavy;
   const veryHeavy = day.energy === "habis" || (sleepBad && moodHeavy) || (day.heavy && energyLow);
 
-  let minutes = heavy ? plan.heavyMinutes : plan.sessionMinutes;
-  if (veryHeavy) minutes = Math.max(3, Math.round(plan.heavyMinutes / 2) + 1);
+  // Alur sesi dipilih dari anggaran + kondisi; angka yang dijanjikan
+  // adalah estimasi langkah yang benar-benar dilewati (session.ts),
+  // bukan target profil yang ditempel ke alur yang sama untuk semua.
+  const sesi = sessionPlan({
+    budgetMinutes: plan.sessionMinutes,
+    heavy,
+    veryHeavy,
+    komunikasi: lesson.path === "komunikasi",
+  });
+  const minutes = sesi.promiseMinutes;
   if (day.energy === "baik" && day.sleep === "nyenyak" && !day.heavy) {
-    minutes = plan.sessionMinutes + 5;
-    reasons.push("Energi baik dan tidur nyenyak: sesi boleh sedikit lebih panjang, praktik versi penuh.");
+    reasons.push("Energi baik dan tidur nyenyak: praktik versi penuh; video/tantangan opsional boleh ditambah setelah sesi inti, di luar janji waktunya.");
   }
-  if (energyLow) reasons.push(`Energi ${day.energy}: praktik dikecilkan ke versi hari berat, sesi ${minutes} menit.`);
-  if (sleepBad) reasons.push(`Tidur semalam kurang: langkah dikecilkan dan target rebahan malam ini tetap ${plan.sleepTonight}, jangan digeser lebih larut.`);
-  if (moodHeavy) reasons.push("Perasaan berat hari ini: mulai dari versi paling ringan dan orang/momen paling aman, tanpa target besar.");
-  if (day.heavy) reasons.push("Kamu menandai hari berat: ukuran langkah dikecilkan, bukan dihukum.");
-  if (!heavy && day.energy) reasons.push("Kondisi cukup: praktik versi penuh sesuai rencanamu.");
+  if (energyLow) reasons.push(`Energi ${day.energy}: sesi dipotong jadi alur ringkas ${sesi.steps.length} langkah (${sesi.estimateLabel}), praktik versi terkecil.`);
+  if (sleepBad) reasons.push(`Tidur semalam kurang: sesi ringkas ${sesi.estimateLabel} dan target rebahan malam ini tetap ${plan.sleepTonight}, jangan digeser lebih larut.`);
+  if (moodHeavy) reasons.push("Perasaan berat hari ini: sesi ringkas dari versi paling ringan dan orang/momen paling aman, tanpa target besar.");
+  if (day.heavy) reasons.push(`Kamu menandai hari berat: langkah sesi benar-benar dikurangi jadi ${sesi.steps.length} langkah inti (${sesi.estimateLabel}), bukan dihukum. Materi lengkapnya tetap bisa dibuka kapan pun.`);
+  if (!heavy && day.energy) reasons.push(`Kondisi cukup: sesi ${sesi.sizeLabel} ${sesi.steps.length} langkah (${sesi.estimateLabel}) sesuai waktu yang kamu sanggupi.`);
   if (!day.energy && !day.mood && !day.sleep && !day.heavy) {
     reasons.push("Kondisi hari ini belum dicek: langkah memakai ukuran rencanamu; cek kondisi di Hari Ini agar ukurannya menyesuaikan.");
   }
 
-  const basePractice = heavy ? lesson.heavy : lesson.practice;
+  // Sesi ringkas selalu praktik terkecil, termasuk bila ringkas karena
+  // anggaran waktu pengguna memang 5 menit.
+  const basePractice = sesi.mode === "ringkas" ? lesson.heavy : lesson.practice;
   const practiceText = `${basePractice} ${OBSTACLE_ADAPT[profile.obstacle]}`;
   reasons.push(`Hambatan utamamu (${OBSTACLE_LABEL[profile.obstacle]}) ikut menentukan cara praktiknya.`);
 
@@ -315,16 +334,20 @@ export function todayStep(args: {
         : "Kamu sudah sedikit bisa: fokus pada bagian contoh yang belum pernah kamu coba sendiri.";
   reasons.push(`Kemampuan awalmu menentukan cara contoh dan soal diberikan.`);
 
-  const teacherNote = veryHeavy
-    ? `Hari ini berat sekali, jadi kita ambil yang terkecil saja: ${lesson.heavy} Selesai itu pun sudah kemajuan. Target rebahan malam ini ${plan.sleepTonight}.`
-    : heavy
-      ? `Kondisimu hari ini membuat langkahnya kukecilkan: sesi ${minutes} menit, praktik versi ringan. Kecil yang jalan mengalahkan besar yang ditunda.`
-      : `Kondisimu cukup untuk langkah penuh hari ini: sesi ${minutes} menit dari fokusmu sendiri. Target rebahan malam ini ${plan.sleepTonight}.`;
+  const teacherNote =
+    sesi.mode === "ringkas"
+      ? `Hari ini kita ambil intinya saja: ${sesi.steps.length} langkah, ${sesi.estimateLabel} — konsep inti, satu cek, praktik terkecil, penutup singkat. Materi lengkapnya tidak hilang, tetap bisa dibuka dan diulang besok. Target rebahan malam ini ${plan.sleepTonight}.`
+      : `Kondisimu cukup untuk langkah ${sesi.sizeLabel} hari ini: ${sesi.steps.length} langkah, ${sesi.estimateLabel}, dari fokusmu sendiri. Target rebahan malam ini ${plan.sleepTonight}.`;
 
   return {
     minutes,
-    sizeLabel: veryHeavy ? "terkecil" : heavy ? "hari berat" : "penuh",
+    estimateLabel: sesi.estimateLabel,
+    mode: sesi.mode,
+    stepCount: sesi.steps.length,
+    flowLabel: sesi.flowLabel,
+    sizeLabel: sesi.sizeLabel,
     practiceText,
+    practiceNote: `Janji ${sesi.estimateLabel} adalah waktu menyelesaikan langkah di aplikasi. Praktik nyatanya dilakukan di hidupmu di luar sesi — durasinya mengikuti praktiknya sendiri (mis. jalan atau jeda santai bisa lebih lama) dan tidak dihitung ke janji sesi.`,
     teacherNote,
     exampleNote,
     windowLabel,

@@ -28,6 +28,7 @@ const FILES = [
   "module.tsx",
   "paths.ts",
   "plan.ts",
+  "session.ts",
   "videos.ts",
   "multi.ts",
   "teacher.tsx",

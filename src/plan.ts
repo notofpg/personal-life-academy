@@ -139,9 +139,12 @@ export function buildPlan(p: Profile): Plan {
   }
 
   const sessionMinutes = p.minutes;
-  const heavyMinutes = Math.max(3, Math.round(p.minutes / 2));
+  // Hari berat selalu alur ringkas 5 langkah inti (±4–5 menit, lihat
+  // session.ts), berapa pun anggaran normalnya — bebannya yang
+  // berkurang, bukan sekadar separuh angka label.
+  const heavyMinutes = 5;
   reasons.push(
-    `Sesi harianmu ${sessionMinutes} menit (hari berat ${heavyMinutes} menit) — sesuai waktu yang kamu sanggupi, bukan target orang lain.`,
+    `Sesi harianmu ${sessionMinutes} menit; hari berat dipotong jadi sesi ringkas ±4–5 menit (konsep inti, satu cek, praktik terkecil, penutup) — sesuai waktu yang kamu sanggupi, bukan target orang lain.`,
   );
   if (p.goal30.trim()) reasons.push(`Tujuan 30 harimu: “${p.goal30.trim()}” — rencana ini diarahkan ke sana.`);
 
