@@ -537,6 +537,10 @@ export function LessonSession(props: {
         }),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 20000)),
       ]);
+      if (r.source !== "ai") {
+        const local = localRubric(lesson, text);
+        return { cls: local.classification, feedback: local.feedback, mode: `penilaian lokal — ${r.notice}`, misconception: local.misconception, followUp: local.followUp };
+      }
       return { cls: r.classification, feedback: r.feedback, mode: "dinilai Guru AI", misconception: r.misconception, followUp: r.followUp };
     } catch {
       const local = localRubric(lesson, text);
@@ -618,13 +622,15 @@ export function LessonSession(props: {
         }),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 20000)),
       ]);
+      if (r.source !== "ai" || !r.reply) throw new Error(r.notice || "ai_unavailable");
       setSakaReply(r.reply);
       setReplyMode("tanggapan Guru AI");
-    } catch {
+    } catch (e) {
       setSakaReply(
         `Terima kasih sudah jujur soal hambatan itu. Hambatan bukan tanda gagal — itu petunjuk untuk menyesuaikan target. Untuk “${lesson.title}”, versi terkecilnya: ${lesson.heavy} Rencana jika–makamu besok kita kecilkan ke versi itu bila kamu memilihnya di bawah.`,
       );
-      setReplyMode("tanggapan lokal (Guru AI tidak terjangkau)");
+      const notice = e instanceof Error && e.message !== "timeout" && e.message !== "ai_unavailable" ? e.message : "";
+      setReplyMode(notice ? `tanggapan lokal — ${notice}` : "tanggapan lokal (Guru AI tidak terjangkau)");
     }
     setJudging(false);
   };
@@ -1614,10 +1620,12 @@ function AskTeacher(props: { lesson: Lesson; teacher: string; color: string; edg
         }),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 20000)),
       ]);
+      if (r.source !== "ai" || !r.reply) throw new Error(r.notice || "ai_unavailable");
       setAnswer({ reply: r.reply, followUp: r.followUp, mode: "jawaban Guru AI" });
-    } catch {
+    } catch (e) {
       const local = localAskAnswer(props.lesson, q);
-      setAnswer({ ...local, mode: "jawaban lokal dari materi pelajaran (Guru AI tidak terjangkau) — bukan pura-pura AI" });
+      const notice = e instanceof Error && e.message !== "timeout" && e.message !== "ai_unavailable" ? e.message : "";
+      setAnswer({ ...local, mode: notice ? `jawaban lokal dari materi pelajaran — ${notice} — bukan pura-pura AI` : "jawaban lokal dari materi pelajaran (Guru AI tidak terjangkau) — bukan pura-pura AI" });
     }
     setAsking(false);
   };
@@ -1732,9 +1740,11 @@ function SimulasiPercakapan(props: {
         }),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 20000)),
       ]);
+      if (r.source !== "ai" || !r.reply) throw new Error(r.notice || "ai_unavailable");
       setFeedback({ reply: `${r.reply}${r.followUp ? ` ${r.followUp}` : ""}`, mode: "evaluasi Guru AI" });
-    } catch {
-      setFeedback({ reply: localEval(t), mode: "evaluasi lokal (Guru AI tidak terjangkau) — bukan pura-pura AI" });
+    } catch (e) {
+      const notice = e instanceof Error && e.message !== "timeout" && e.message !== "ai_unavailable" ? e.message : "";
+      setFeedback({ reply: localEval(t), mode: notice ? `evaluasi lokal — ${notice} — bukan pura-pura AI` : "evaluasi lokal (Guru AI tidak terjangkau) — bukan pura-pura AI" });
     }
     setAsking(false);
     setDoneCount(doneCount + 1);

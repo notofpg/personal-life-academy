@@ -1137,6 +1137,7 @@ function Explain(props: {
     mode: Progress["explainMode"];
   } | null>(null);
   const [error, setError] = useState("");
+  const [localNotice, setLocalNotice] = useState("");
 
   const check = async () => {
     const trimmed = text.trim();
@@ -1153,8 +1154,11 @@ function Explain(props: {
           setTimeout(() => reject(new Error("timeout")), 15000),
         ),
       ]);
+      if (ai.source !== "ai" || !ai.feedback) throw new Error(ai.notice || "ai_unavailable");
       setResult({ cls: ai.classification, feedback: ai.feedback, mode: "ai" });
-    } catch {
+    } catch (e) {
+      const notice = e instanceof Error && e.message !== "timeout" && e.message !== "ai_unavailable" ? e.message : "";
+      if (notice) setLocalNotice(notice);
       const local = localRubric(trimmed);
       setResult({ cls: local.classification, feedback: local.feedback, mode: "lokal" });
     } finally {
@@ -1198,7 +1202,9 @@ function Explain(props: {
           <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
             {result.mode === "ai"
               ? "Dinilai Guru AI (Saka)"
-              : "Mode lokal — AI tidak terjangkau, dinilai rubrik di perangkat"}
+              : localNotice
+                ? `Mode lokal — ${localNotice}`
+                : "Mode lokal — AI tidak terjangkau, dinilai rubrik di perangkat"}
           </p>
           <p className="font-display mt-1 text-lg font-extrabold leading-snug">
             {CLASS_LABEL[result.cls]}

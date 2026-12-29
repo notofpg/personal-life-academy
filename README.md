@@ -6,7 +6,7 @@ pendamping (Saka, Bibo, Qori), praktik nyata, refleksi, rencana
 jika–maka, ulangan berjeda, dan bukti perubahan berjenjang tanpa
 progres palsu (tanpa XP, tanpa streak yang menghukum).
 
-**Versi 1.3.0** (label versi juga tampil di tab Bukti dalam aplikasi).
+**Versi 1.3.1** (label versi juga tampil di tab Bukti dalam aplikasi).
 Live di https://personal-life-academy.vercel.app
 
 ## Versi web mandiri ini
@@ -24,12 +24,16 @@ dibangun dari sumber yang sama:
   tersimpan di `localStorage` browser pengguna sendiri. Ekspor JSON
   dan hapus semua data tersedia di tab Bukti.
 - Guru AI berjalan lewat endpoint server `api/guru.js` (Vercel
-  Function). Pemilik memasang `GEMINI_API_KEY_1` di Environment
-  Variables Vercel; key tidak pernah masuk kode, repo, atau browser.
-  Bila key belum dipasang, penilaian "jelaskan kembali", tanya guru,
-  dan tanggapan hambatan memakai rubrik/jawaban lokal dari materi
-  pelajaran, berlabel jujur di layar ("penilaian lokal (Guru AI
-  tidak terjangkau)") — bukan pura-pura AI.
+  Function). Pemilik memasang `GEMINI_API_KEY_1` dan penyimpanan
+  pembatas bersama `UPSTASH_REDIS_REST_URL` +
+  `UPSTASH_REDIS_REST_TOKEN` di Environment Variables Vercel; key dan
+  token tidak pernah masuk kode, repo, atau browser. Endpoint
+  membatasi permintaan per IP dan secara global lewat penyimpanan
+  bersama itu, dan FAIL-CLOSED: bila kunci atau penyimpanan pembatas
+  belum dipasang/gagal, Gemini tidak dipanggil sama sekali. Penilaian
+  "jelaskan kembali", tanya guru, dan tanggapan hambatan lalu memakai
+  rubrik/jawaban lokal dari materi pelajaran, berlabel jujur di layar
+  dengan alasan sebenarnya — bukan pura-pura AI.
 - Tidak ada API key, token, atau data pribadi siapa pun di repo ini.
 
 ## Menjalankan

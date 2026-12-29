@@ -152,8 +152,19 @@ async function postGuru<T>(kind: string, args: unknown): Promise<T> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ kind, args }),
   });
-  if (!res.ok) throw new Error("Guru AI tidak terjangkau; memakai penilaian lokal.");
-  return (await res.json()) as T;
+  const data = (await res.json().catch(() => null)) as
+    | (T & { notice?: string })
+    | { notice?: string }
+    | null;
+  if (!res.ok) {
+    // Status jujur dari server (batas tercapai / penjaga batas tidak
+    // tersedia / AI tidak tersedia) diteruskan sebagai pesan error agar
+    // label fallback lokal menyebut alasan sebenarnya.
+    throw new Error(
+      data?.notice || "Guru AI sedang tidak tersedia, jadi jawaban lokal dari materi yang dipakai",
+    );
+  }
+  return data as T;
 }
 
 export const api = {
@@ -244,7 +255,7 @@ export const api = {
     question: string;
     context?: string;
     mode?: "tanya" | "simulasi";
-  }): Promise<{ reply: string; followUp: string }> {
+  }): Promise<{ reply: string; followUp: string; source: "ai" | "batas" | "tidak-tersedia"; notice: string }> {
     return postGuru("ask", args);
   },
 
@@ -259,6 +270,8 @@ export const api = {
     feedback: string;
     misconception: string;
     followUp: string;
+    source: "ai" | "batas" | "tidak-tersedia";
+    notice: string;
   }> {
     return postGuru("tutor", args);
   },
@@ -266,6 +279,8 @@ export const api = {
   async evaluateExplanation(args: { text: string }): Promise<{
     classification: "belum-paham" | "paham-tapi-kurang-tepat" | "bukti-sementara";
     feedback: string;
+    source: "ai" | "batas" | "tidak-tersedia";
+    notice: string;
   }> {
     return postGuru("evaluate", args);
   },
@@ -276,7 +291,7 @@ export const api = {
     focusName: string;
     stageTitle: string;
     context?: string;
-  }): Promise<{ reply: string }> {
+  }): Promise<{ reply: string; source: "ai" | "batas" | "tidak-tersedia"; notice: string }> {
     return postGuru("companion", args);
   },
 
