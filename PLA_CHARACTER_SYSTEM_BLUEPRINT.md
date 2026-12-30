@@ -1,6 +1,8 @@
 # PLA — Character System Blueprint
 
-**Tanggal:** 30 Desember 2026 · **Sifat:** rancangan saja; tidak ada perubahan karakter/aset visual/kode.
+**Tanggal:** 30 Desember 2026 · **Finalisasi PROMPT 05A:** 30 Desember 2026 · **Sifat:** rancangan saja; tidak ada perubahan karakter/aset visual/kode.
+
+**Keputusan final 05A:** PLA personal satu pengguna (pemilik), bukan produk publik. Karakter mengenal satu murid secara dalam, bukan melayani massa: ingatan kelemahan/hambatan dipakai guru yang relevan saja, konteks AI minimum dan atas persetujuan, data lokal default. Tujuan karakter adalah kemandirian murid — bukan ketergantungan emosional pada guru AI. Karakter tidak menggantikan tenaga kesehatan, psikolog, guru agama, mentor, atau manusia lain.
 
 ## 1. Kondisi saat ini [Fakta]
 
@@ -52,3 +54,9 @@ flowchart LR
 - Tidak ada sesi di mana karakter mengklaim bukti yang tidak terjadi.
 - Mode lokal tetap berkarakter sama dan berlabel jujur.
 - Uji HP lemah: avatar tidak memperlambat layar pertama dan tidak menutupi tindakan utama.
+
+## 6. Catatan keputusan final (PROMPT 05A)
+
+- [Keputusan final] Satu guru penanggung jawab per sesi; Saka guru utama PLA, Bu Laras mengajar komunikasi dengan Bibo penyemangat, Qori guru Inggris. Hero tiga karakter bukan janji tiga guru di semua layar.
+- [Keputusan final] Bukti yang disebut karakter hanya bukti kemampuan/penerapan yang benar-benar terjadi; karakter tidak merayakan XP/streak/penyelesaian sebagai kemajuan.
+- [Menunggu pemilik] Persetujuan implementasi sistem karakter ini dan audit ChatGPT; contoh kalimat khas di §2 adalah usulan gaya, bukan materi final, dan perlu diuji pada pemilik sebelum dipakai.

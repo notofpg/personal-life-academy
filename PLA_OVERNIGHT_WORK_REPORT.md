@@ -42,10 +42,19 @@
 4. `PLA_REDESIGN_ROADMAP.md` — P0/P1/P2, dependensi, risiko, validasi, kriteria penerimaan.
 5. `PLA_OVERNIGHT_WORK_REPORT.md` — laporan ini.
 
-Commit dokumen: dicatat di laporan akhir sesi setelah push terverifikasi (dokumen tidak dapat memuat SHA commit-nya sendiri).
+Commit dokumen blueprint: `c36fb4d82f8a6e25f7132f63cb3db3b860823a3c` di repo PLA (terverifikasi; hanya lima dokumen, tanpa perubahan kode/data/deployment).
 
 ## Pekerjaan belum selesai / rekomendasi berikutnya
 
-- Keputusan pemilik: status publik tiga repo, domain resmi Inggris/Public Speaking, aktivasi env AI PLA, persetujuan navigasi 3 tab dan jalur fokus pertama.
+- Keputusan pemilik: status publik tiga repo, domain kanonis Inggris/Public Speaking (alias terverifikasi satu proyek, lihat addendum 05A), aktivasi env AI PLA, persetujuan navigasi 3 tab dan jalur fokus pertama.
 - Audit dan persetujuan blueprint oleh pengguna + ChatGPT sebelum implementasi apa pun.
 - Setelah disetujui: mulai P0 roadmap, satu tahap teruji HP asli sebelum tahap berikutnya. Jangan tambah fakultas/pelajaran dulu.
+
+## Addendum PROMPT 05A — Finalisasi blueprint (30 Desember 2026)
+
+- **Keputusan final pemilik dimasukkan ke kelima dokumen:** PLA personal satu pengguna, bukan produk publik/monetisasi; tanpa kompleksitas multi-user/marketplace/langganan/komunitas; keamanan/privasi/backup tetap; data lokal default; AI konteks minimum atas persetujuan; kemandirian di atas ketergantungan; fondasi 1.4.0 dipertahankan; Flauncher bukan bagian wajib ekosistem; bukti = kemampuan + penerapan nyata, bukan XP/streak/penyelesaian; PLA tidak menggantikan manusia/ahli.
+- **Evaluasi ulang:** navigasi Hari Ini/Perjalanan/Bukti dipertahankan dengan alasan pekerjaan tunggal per tab; akses Tanya Guru dan Pengaturan berlabel teks satu ketuk dari Hari Ini (bukan tab, bukan ikon saja); anggaran kepadatan dashboard 320×640 dirinci; aksesibilitas font sistem 130%/200% menjadi kriteria rancangan (belum diuji pada 1.4.0 — dicatat jujur); contoh kalimat bukti ditandai ilustratif, bukan data.
+- **Verifikasi domain:** pemeriksaan proyek Vercel pemilik membuktikan alias Inggris (`-app`, `-eight`) satu proyek dan alias Public Speaking (`bicara-wine`, `-id`) satu proyek; Psikologi dan PLA masing-masing satu domain utama. Domain kanonis Inggris/Public Speaking tetap menunggu pemilik karena progres localStorage terpisah per domain.
+- **Status dipisahkan** di seluruh dokumen: fakta / asumsi / rekomendasi / keputusan final / menunggu pemilik.
+- **Tidak diubah:** kode aplikasi, database/penyimpanan, auth/API, data, UI, website produksi, deployment; tidak ada penggabungan repo. Hanya lima dokumen blueprint yang direvisi dan di-commit.
+- **Berhenti:** implementasi Design System/redesign menunggu audit dan persetujuan pemilik + ChatGPT.

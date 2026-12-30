@@ -4,12 +4,25 @@
 **Repository:** https://github.com/notofpg/personal-life-academy (`main`, commit terakhir diperiksa `8bd4069`, versi 1.4.0)
 **Website:** https://personal-life-academy.vercel.app
 **Ruang Muse:** Space `personal-life-academy` (versi live v23 saat blueprint ditulis)
-**Tanggal:** 30 Desember 2026 (Asia/Jakarta)
-**Sifat tugas:** perancangan saja. Kode, database, penyimpanan, kurikulum, dan deployment **tidak diubah**. Berhenti setelah dokumen ini; implementasi menunggu audit dan persetujuan pengguna.
+**Tanggal:** 30 Desember 2026 (Asia/Jakarta) · **Finalisasi PROMPT 05A:** 30 Desember 2026
+**Sifat tugas:** perancangan saja. Kode, database, penyimpanan, kurikulum, dan deployment **tidak diubah**. Berhenti setelah dokumen ini; implementasi menunggu audit dan persetujuan pemilik serta ChatGPT.
 
 > **Cara membaca dokumen ini.** Setiap pernyataan penting ditandai **[Fakta]** (terbukti dari kode/perilaku/laporan pengujian), **[Asumsi]** (dugaan yang belum dibuktikan), atau **[Rekomendasi]** (usulan rancangan). Bukti dirujuk ke berkas repo, laporan sebelumnya di `~/workspace/personal-life-academy/`, atau perilaku website live yang diperiksa 30 Desember 2026.
 
 ---
+
+## 0. Catatan Keputusan Final (PROMPT 05A)
+
+| Keputusan | Status | Isi dan konsekuensi |
+|---|---|---|
+| PLA personal satu pengguna | **Keputusan final pemilik** | PLA khusus pemilik proyek; bukan produk publik, bukan platform kursus umum, tidak dirancang untuk dijual/dimonetisasi. Tidak dibangun kompleksitas multi-user, marketplace, langganan, atau komunitas publik tanpa kebutuhan nyata yang dibuktikan. Personalisasi boleh dalam untuk satu murid; keamanan, privasi, backup, dan pemulihan data tetap wajib. |
+| Data dan AI | **Keputusan final pemilik** | Data pribadi lokal secara default. AI hanya menerima konteks minimum yang diperlukan tugas dan telah mendapat persetujuan pemilik; mode lokal selalu pilihan. Tujuan akhir kemandirian, bukan ketergantungan pada aplikasi/AI. |
+| Navigasi | **Rekomendasi final blueprint, implementasi menunggu persetujuan** | Tiga tab Hari Ini / Perjalanan / Bukti dipertahankan karena memisahkan tiga pekerjaan yang tidak tumpang tindih: bertindak hari ini, melihat peta, melihat perubahan. Tanya Guru dan Pengaturan bukan tab keempat/kelima (lihat §4.2). |
+| Fondasi teknis | **Keputusan final** | Fondasi 1.4.0 dipertahankan selama belum ada alasan kuat: sesi per anggaran/hari berat, antrean ulangan, endpoint Guru AI fail-closed, bukti berjenjang, localStorage website. Blueprint ini tidak mengubahnya. |
+| Flauncher | **Keputusan final** | Bukan bagian wajib ekosistem PLA dan bukan syarat memakai PLA. Relevansinya harus dibuktikan pemakaian nyata dulu; bila terbukti, ia alat perilaku opsional di luar PLA. |
+| Batas manusia | **Keputusan final** | PLA tidak menggantikan tenaga kesehatan, psikolog, guru agama, mentor, keluarga, atau dukungan manusia. Tanda bahaya diarahkan ke manusia/ahli. |
+
+**Pemisahan status di seluruh dokumen:** [Fakta] = terbukti kode/perilaku/pemeriksaan; [Asumsi] = belum dibuktikan; [Rekomendasi] = usulan blueprint; [Keputusan final] = diputuskan pemilik; [Menunggu pemilik] = belum diputuskan dan tidak boleh dianggap selesai. Contoh pembelajaran yang belum punya dasar jelas ditandai sebagai contoh ilustratif, bukan bukti dan bukan materi final.
 
 ## 1. Audit UX Saat Ini
 
@@ -91,7 +104,7 @@ Bukan: kursus online berkatalog, wadah aplikasi lain, chatbot generik, permainan
 
 - **[Fakta dari konteks produk]** Pemula dewasa dengan pengetahuan terbatas, waktu dan uang terbatas, HP Android kelas bawah, yang masalahnya saling mengunci: tidur/disiplin, penundaan/kebiasaan, badan, komunikasi, uang, spiritualitas, dan belajar dari dasar.
 - **[Asumsi]** Pengguna membuka PLA dalam keadaan lelah dan waktu sempit; keputusan desain harus lulus uji “pengguna lelah jam 23.00 dengan HP lemah”.
-- **[Asumsi]** Satu pengguna utama dulu; multi-pengguna/publik luas bukan tujuan tahap ini dan tidak boleh mengorbankan kedalaman untuk satu murid.
+- **[Keputusan final]** Satu pengguna: pemilik PLA sendiri. Multi-pengguna, publik luas, marketplace, langganan, dan komunitas tidak dibangun tanpa kebutuhan nyata; kedalaman untuk satu murid tidak dikorbankan untuk kompleksitas itu. Keamanan/privasi/backup tetap tidak dikurangi.
 
 ### 2.3 Masalah utama yang diselesaikan
 
@@ -156,8 +169,8 @@ Kondisi nyata → prioritas yang benar → konsep yang dipahami → praktik keci
 │ satu tindakan│ peta & jalur │ perubahan   │
 └─────────────┴─────────────┴─────────────┘
         Sesi belajar = layar penuh dari Hari Ini / Perjalanan
-        Tanya Guru = tombol menempel di sesi + dari Hari Ini
-        Pengaturan/Data = ikon di kepala Hari Ini (bukan tab)
+        Tanya Guru = tombol berlabel jelas di kepala Hari Ini + menempel di sesi
+        Pengaturan/Data = tombol berlabel "Pengaturan" di kepala Hari Ini (bukan tab, bukan ikon saja)
 ```
 
 | Tab | Pekerjaan tunggal | Yang tidak boleh ada di sini |
@@ -170,6 +183,8 @@ Kondisi nyata → prioritas yang benar → konsep yang dipahami → praktik keci
 - **[Rekomendasi]** Modul penundaan dilebur menjadi bab dalam jalur Mengendalikan Diri dengan standar bukti yang sama; tidak ada pintu ketiga.
 - **[Rekomendasi]** Satu model praktik dan satu antrean ulangan untuk seluruh aplikasi (pelajaran, fokus, ulangan berbagi antrean yang sama).
 - **[Rekomendasi]** Posisi sesi tersimpan (draft/resume); Back browser kembali ke langkah sebelumnya, bukan keluar aplikasi.
+- **[Rekomendasi] Akses Tanya Guru:** tombol berlabel teks "Tanya Guru" (≥48px) selalu terlihat di kepala Hari Ini dan menempel di sesi; membuka dialog dengan konteks langkah saat ini, kembali ke langkah yang sama tanpa menghapus draft. Bukan tab karena bertanya adalah bantuan di dalam pekerjaan, bukan pekerjaan harian tersendiri; label teks wajib agar tidak ditebak dari ikon.
+- **[Rekomendasi] Akses Pengaturan:** tombol berlabel teks "Pengaturan" (≥48px) di kepala Hari Ini, membuka Profil & Jadwal, Privasi & AI, serta Data (ekspor/impor/hapus). Bukan tab karena jarang dibuka; tetap satu ketuk dari rumah dan tidak disembunyikan di menu berlapis. Tindakan berbahaya terpisah dan berkonfirmasi.
 
 ### 4.3 Diagram arsitektur informasi
 
@@ -216,6 +231,8 @@ flowchart TD
 - **[Rekomendasi]** Label kedalaman jujur: Fondasi / Mendalam / Belum bermateri. Kata “fakultas” hanya untuk yang isinya membuktikan.
 
 ### 5.5 Bukti
+
+- **[Keputusan final] Sistem bukti mengukur kemampuan dan penerapan nyata**, bukan XP, streak, klik, atau penyelesaian materi. Tingkat bukti: (1) diajarkan, (2) bisa dengan bantuan/petunjuk, (3) bisa mandiri pada soal baru, (4) ingat setelah jeda (ulangan tertunda), (5) diterapkan dalam hidup nyata dan dilaporkan besoknya, (6) transfer ke konteks baru. Skip, menunda, menebak, dan hint yang membocorkan jawaban tidak menaikkan tingkat. Aktivitas (menit, sesi selesai) boleh dicatat sebagai konteks, tidak pernah ditampilkan sebagai kemajuan.
 
 - **Tujuan:** pengguna melihat perubahan hidupnya, bukan aktivitas aplikasinya.
 - **Isi utama:** baseline vs sekarang per jalur fokus, tren 7/30 hari, praktik terjadi vs rencana, tingkat bukti per konsep, antrean ulangan hari ini/mendatang, tinjauan mingguan/bulanan.
@@ -291,11 +308,11 @@ Dashboard adalah **satu layar keputusan**, bukan etalase. Urutan dari atas:
 
 Aturan dashboard:
 
-1. **[Rekomendasi]** Tombol utama terlihat tanpa gulir pada 360×640 dan layar lebih pendek.
+1. **[Rekomendasi]** Tombol utama terlihat tanpa gulir pada 320×640 (bukan hanya 360×800). Anggaran kepadatan 320×640: kepala ringkas ≤56px, chip kondisi satu baris ≤48px, kartu tindakan (judul ≤2 baris, alasan ≤2 baris, menit 1 baris), tombol MULAI ≥56px menempel di atas tab bar. Praktik berikutnya dan bukti terakhir berada di bawah lipatan pada layar ini — bukan dipadatkan dengan mengecilkan teks. Hero besar tidak tampil di dashboard setelah onboarding.
 2. **[Rekomendasi]** Hanya satu tindakan terpenting; pilihan lain (jalur lain, video tambahan, akademi lain) berada di bawah lipatan atau di Perjalanan.
 3. **[Rekomendasi]** Cek kondisi mengubah ukuran langkah secara terlihat dan dijelaskan (“hari berat → 5 langkah ±4–5 menit”).
 4. **[Rekomendasi]** Praktik dan ulangan hanya tampil bila relevan hari ini; tidak ada kartu kosong.
-5. **[Rekomendasi]** Satu kalimat bukti perubahan (“Tidurmu bergeser 25 menit lebih awal minggu ini”) mengalahkan sepuluh angka.
+5. **[Rekomendasi]** Satu kalimat bukti perubahan mengalahkan sepuluh angka. Contoh kalimat seperti “tidur bergeser lebih awal minggu ini” adalah **contoh ilustratif format**, bukan data pemilik dan bukan klaim; angka hanya tampil bila dihitung dari catatan aktual pemilik.
 6. **[Fakta]** Fondasi ini sebagian sudah ada di Beranda 1.4.0; blueprint ini melebur Hari Ini ke dalamnya dan membuang duplikasi, bukan merombak visual.
 
 ---
@@ -309,7 +326,7 @@ Prinsip pengguna yang sudah ditegaskan berulang kali: **PLA bukan wadah aplikasi
 | Belajar Bahasa Inggris | Keterampilan bahasa dalam jalur Belajar/Karier; praktik speaking/writing sebagai praktik hidup | Rekomendasi unit spesifik dari langkah PLA; hasil praktik dilaporkan kembali manual | Gabung kode, pindah materi, SSO paksa, progres dicampur |
 | Belajar Public Speaking | Pendalaman jalur Berani Ngobrol setelah fondasi komunikasi PLA | Simulasi/ruang latihan sebagai praktik lanjutan | Mengganti fondasi komunikasi PLA |
 | Belajar Psikologi | Pendalaman jalur Kendali/Pemahaman Diri setelah fondasi | Bab spesifik sebagai bacaan lanjutan berlabel | Diagnosis atau label psikologis ke pengguna |
-| Flauncher (Android) | Gerbang perilaku malam hari, bila pengguna memilih | Pengingat/anti-begadang mendukung target tidur PLA | Menjadi syarat memakai PLA |
+| Flauncher (Android) | **[Keputusan final] Bukan bagian wajib ekosistem**; calon alat perilaku opsional hanya bila relevansi terbukti dari pemakaian nyata | Belum ada titik hubung yang disepakati | Menjadi syarat memakai PLA, sumber data PLA, atau alasan menunda perbaikan PLA |
 
 - **[Rekomendasi] Kontrak ekosistem sederhana:** PLA merekomendasikan *satu* aktivitas spesifik di akademi lain dengan alasan dan ukuran menit; pengguna kembali dan melaporkan praktiknya di PLA. Tanpa integrasi data dulu.
 - **[Rekomendasi] Urutan integrasi:** tautan kontekstual → laporan praktik manual → ringkasan ekspor/impor → baru evaluasi sinkronisasi bila masalah ganti perangkat terbukti. Database tidak digabung.
@@ -383,15 +400,20 @@ Urutan ini mengikuti audit komprehensif dan perbaikan yang sudah selesai (keaman
 5. **[Asumsi]** Tautan kontekstual ke akademi lain dipakai; bila tidak, fondasi native harus diperdalam.
 6. **[Asumsi]** Suara Bahasa Indonesia tersedia dan layak di HP pengguna untuk mode baca.
 
-### 10.3 Keputusan yang membutuhkan persetujuan pengguna
+### 10.3 Keputusan: selesai dan menunggu pemilik
 
-1. **Navigasi 3 tab** (Hari Ini, Perjalanan, Bukti) dan peleburan Beranda+Hari Ini serta modul penundaan ke jalur kendali.
-2. **Sumber kebenaran tunggal:** Space atau website/repo yang menjadi canonical, dan nasib progres yang terpisah antarplatform.
-3. **Aktivasi Guru AI produksi:** pemasangan env Vercel oleh pengguna dan persetujuan konteks data yang dikirim ke AI.
-4. **Jalur fokus pertama yang didalami** sampai benar-benar bertahap, dan label “fakultas” diturunkan menjadi “fondasi” sampai isi membuktikan.
-5. **Baseline dan tren apa yang dicatat** (tidur, energi, praktik, dan indikator jalur fokus) serta frekuensi tinjauan.
-6. **Hubungan akademi lain:** tautan kontekstual + laporan manual dulu, tanpa gabung kode/data.
+**Sudah diputuskan pemilik (PROMPT 05A):** PLA personal satu pengguna dan bukan produk publik/monetisasi; tanpa kompleksitas multi-user/marketplace/langganan/komunitas; data lokal default dan AI konteks minimum atas persetujuan; fondasi 1.4.0 dipertahankan; Flauncher bukan bagian wajib ekosistem; bukti = kemampuan + penerapan nyata, bukan XP/streak/penyelesaian; PLA tidak menggantikan manusia/ahli.
+
+**Masih menunggu pemilik (implementasi tidak mulai sebelum diputuskan):**
+
+1. **Persetujuan implementasi navigasi 3 tab** (Hari Ini, Perjalanan, Bukti) dan peleburan Beranda+Hari Ini serta modul penundaan ke jalur kendali. Rekomendasi blueprint sudah final; yang menunggu adalah izin membangunnya.
+2. **Sumber kebenaran tunggal:** Space atau website/repo yang canonical, dan nasib progres yang terpisah antarplatform.
+3. **Aktivasi Guru AI produksi:** pemasangan env Vercel oleh pemilik dan persetujuan konteks data yang dikirim ke AI.
+4. **Jalur fokus pertama yang didalami** dan label “fakultas” diturunkan menjadi “fondasi” sampai isi membuktikan.
+5. **Baseline dan tren apa yang dicatat** serta frekuensi tinjauan.
+6. **Domain kanonis tiap akademi pendukung** (lihat ekosistem: alias terverifikasi satu proyek, tetapi progres localStorage terpisah per domain sehingga pilihan domain menentukan progres mana yang hidup).
 7. **Tanda lulus mandiri** per jalur sebagai tujuan resmi produk.
+8. **Audit ChatGPT atas blueprint final ini** sebelum Design System/redesign dimulai.
 
 ---
 
@@ -410,7 +432,8 @@ Bagian ini adalah prioritas khusus blueprint. PLA dirancang untuk HP Android men
 7. **Scroll hanya bila perlu:** layar keputusan (dashboard, langkah sesi, formulir satu pertanyaan) muat satu layar; materi panjang boleh scroll dengan tombol utama tetap menempel.
 8. **Keyboard tidak menutup pekerjaan:** saat keyboard terbuka, tombol utama naik mengikuti keyboard atau tetap terlihat; kolom aktif digulir ke area terlihat; tidak ada input yang tertutup tab bar.
 9. **Koneksi lambat/baterai:** teks dan tombol tampil dulu, gambar/video malas-muat, thumbnail tidak memuat dari jaringan sebelum ketuk bila memungkinkan, animasi ringan dan menghormati `prefers-reduced-motion`, tanpa autoplay video/suara.
-10. **Desktop adaptasi:** konten dibatasi lebar baca ±720px di tengah, tab bawah menjadi navigasi atas/samping sederhana dengan struktur sama; tidak ada fitur desktop-only.
+10. **Teks sistem diperbesar:** rancangan harus tetap berfungsi pada font sistem 130% dan 200%: tidak ada tinggi tetap yang memotong teks, kartu tumbuh vertikal, chip membungkus ke baris berikut, tombol utama tetap terlihat/menempel, dan tidak muncul scroll horizontal. Pada 320×640 + font 200%, dashboard boleh menggulir isi pendukung tetapi judul tindakan dan tombol MULAI tetap terjangkau tanpa berburu; label tab tidak boleh hilang. Zoom peramban diizinkan (tidak ada `user-scalable=no`).
+11. **Desktop adaptasi:** konten dibatasi lebar baca ±720px di tengah, tab bawah menjadi navigasi atas/samping sederhana dengan struktur sama; tidak ada fitur desktop-only.
 
 ### 11.2 Evaluasi viewport
 
@@ -421,7 +444,7 @@ Bagian ini adalah prioritas khusus blueprint. PLA dirancang untuk HP Android men
 | **390×844** | HP modern | Ruang napas lebih; tetap satu kolom, jangan tambah kartu hanya karena ruang ada. |
 | **430×932** | HP besar | Lebar konten dibatasi agar baris teks tidak terlalu panjang; tombol tetap zona ibu jari, bukan melebar tanpa batas. |
 
-**[Rekomendasi]** Setiap rilis diuji pada keempat viewport ini ditambah font sistem 130% dan mode gelap; kegagalan di 320×640 adalah kegagalan rilis, bukan catatan kecil.
+**[Rekomendasi]** Setiap rilis diuji pada keempat viewport ini ditambah font sistem 130% dan 200%, mode gelap, dan TalkBack untuk alur utama; kegagalan di 320×640 adalah kegagalan rilis, bukan catatan kecil. [Fakta] Pengujian font besar ini belum dilakukan pada 1.4.0; ini kriteria rancangan, bukan klaim hasil.
 
 ### 11.3 Susunan elemen HP per halaman
 
@@ -500,7 +523,7 @@ Bukan sekadar “responsif”. Perbaikan yang dirancang terhadap temuan audit:
 
 PLA sudah punya jiwa yang benar: satu murid, satu langkah kecil, guru hangat, praktik nyata, bukti tanpa progres palsu, dan sejak 1.4.0 janji waktu yang jujur. Yang belum ada adalah kesederhanaan navigasi tanpa duplikasi, satu praktik terpadu, pengukuran perubahan hidup, personalisasi jadwal/isi yang sesungguhnya, dan kedalaman satu jalur yang pantas menyandang nama akademi.
 
-Blueprint ini berhenti di rancangan. **Tidak ada implementasi sebelum pengguna mengaudit dan menyetujui keputusan di Bagian 10.3.**
+Blueprint ini berhenti di rancangan. **Tidak ada implementasi Design System/redesign sebelum pemilik dan ChatGPT mengaudit blueprint final ini dan menyetujui keputusan yang menunggu di Bagian 10.3.**
 
 ---
 
@@ -509,7 +532,7 @@ Blueprint ini berhenti di rancangan. **Tidak ada implementasi sebelum pengguna m
 Audit read-only empat repo dan empat website yang diberikan pengguna. Detail ekosistem di `PLA_ACADEMY_ECOSYSTEM_BLUEPRINT.md`, karakter di `PLA_CHARACTER_SYSTEM_BLUEPRINT.md`, urutan kerja di `PLA_REDESIGN_ROADMAP.md`, bukti pemeriksaan di `PLA_OVERNIGHT_WORK_REPORT.md`.
 
 - [Fakta] PLA `8bd4069` v1.4.0; Inggris `aabacf7` r100; Public Speaking `eeec740` v2.0.0; Psikologi `9657d76` v1.0.0. Website PLA live membuka onboarding 7 langkah; tiga website akademi lain ter-fetch 200 tetapi SPA tanpa teks cukup untuk membuktikan build live sama dengan repo.
-- [Fakta] Domain yang diberikan pengguna berbeda dari catatan lama untuk Inggris (`belajar-bahasa-inggris-eight` vs `-app`) dan Public Speaking (`bicara-wine` vs `belajar-public-speaking-id`); keduanya hidup, mana resmi belum diputuskan.
+- [Fakta] Domain yang diberikan pengguna berbeda dari catatan lama untuk Inggris (`belajar-bahasa-inggris-eight` vs `-app`) dan Public Speaking (`bicara-wine` vs `belajar-public-speaking-id`); keduanya hidup dan terverifikasi alias satu proyek Vercel yang sama (05A); yang menunggu pemilik adalah pilihan domain kanonis karena progres localStorage terpisah per domain.
 - [Fakta] Pola bersama ekosistem: navigasi tab state tanpa router/deep-link, progres lokal per browser, monolit file besar, zoom dimatikan di tiga akademi, endpoint AI akademi rate-limit in-memory (PLA sudah fail-closed penyimpanan bersama, belum aktif produksi).
 - [Fakta] False progress masih ada di akademi: Public Speaking bisa selesai tanpa bicara dan data grogi hardcoded; Psikologi ujian 4 soal sama dan pertemuan selesai walau salah. PLA tidak boleh membaca penyelesaian/IPK/sertifikat sebagai bukti mahir.
 - [Rekomendasi] Jawaban delapan pertanyaan audit produk: (1) fungsi PLA belum langsung dipahami dari katalog fakultas — dashboard satu tindakan memperbaikinya; (2) mulai dari mana sudah jelas di Beranda, kabur di tab lain; (3) halaman belum semua satu tujuan (Beranda/Hari Ini tumpang tindih); (4) fitur tumpang tindih ada (tiga praktik, modul duplikat); (5) navigasi 4 tab terlalu rumit untuk satu pekerjaan harian → 3 tab; (6) belajar masih terasa formulir di onboarding/sesi panjang — sesi per anggaran 1.4.0 adalah perbaikan nyata; (7) perubahan hidup belum terukur (tanpa baseline/tren); (8) pengalaman belum konsisten antarplatform (Space vs website, progres terpisah).

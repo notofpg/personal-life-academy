@@ -1,7 +1,9 @@
 # PLA — Academy Ecosystem Blueprint
 
 **Tanggal:** 30 Desember 2026 (Asia/Jakarta) · **Sifat:** audit + rancangan, tanpa perubahan kode/repo/deployment akademi mana pun.
-**Cara membaca:** [Fakta] terbukti kode/dokumen/fetch teks · [Asumsi] belum dibuktikan · [Rekomendasi] usulan.
+**Cara membaca:** [Fakta] terbukti kode/dokumen/fetch teks/pemeriksaan Vercel · [Asumsi] belum dibuktikan · [Rekomendasi] usulan · [Keputusan final] diputuskan pemilik (PROMPT 05A) · [Menunggu pemilik] belum diputuskan.
+
+**Keputusan final 05A:** PLA personal untuk satu pengguna (pemilik), bukan produk publik/monetisasi; tanpa kompleksitas multi-user/marketplace/langganan/komunitas. Tiga akademi pendukung adalah alat tugas spesifik di dalam jalur PLA, bukan isi Beranda dan bukan alasan PLA ada. Flauncher **bukan** bagian wajib ekosistem sebelum relevansinya terbukti pemakaian nyata. Fondasi PLA 1.4.0 dipertahankan. Data lokal default; AI konteks minimum atas persetujuan; bukti yang dibaca PLA adalah kemampuan + penerapan nyata, bukan XP/streak/penyelesaian/IPK/sertifikat.
 
 ## 1. Peta ekosistem saat ini
 
@@ -12,7 +14,7 @@
 | Public Speaking | `notofpg/belajar-public-speaking` `eeec740` v2.0.0 | bicara-wine.vercel.app | belajar-public-speaking-id.vercel.app | Komunikasi warung→panggung, maskot Bibo, guru Bu Laras |
 | Psychology | `notofpg/belajar-psikologi` `9657d76` v1.0.0 | belajar-psikologi.vercel.app | sama | Psikologi+stoik 36 MK/144 pertemuan, guru Saka |
 
-[Fakta] Dua domain Inggris dan dua domain Public Speaking sama-sama hidup; fetch teks tidak membuktikan domain baru menyajikan build yang sama dengan repo. [Fakta] Ketiga repo akademi kini publik; dokumen kerja Inggris masih menyebut private dan deskripsi repo masih "English Quest" — keputusan pemilik dibutuhkan, bukan diubah audit ini. [Fakta] Semua progres lokal per browser, tanpa akun/sinkron; PLA tidak bisa membaca progres akademi lain hari ini.
+[Fakta — verifikasi domain 05A] Pemeriksaan proyek Vercel pemilik (30 Desember 2026) membuktikan alias-alias itu milik **satu proyek yang sama** per akademi: proyek `belajar-bahasa-inggris` memuat `belajar-bahasa-inggris-app.vercel.app` dan `belajar-bahasa-inggris-eight.vercel.app`; proyek `belajar-public-speaking` memuat `bicara-wine.vercel.app` dan `belajar-public-speaking-id.vercel.app`; proyek `belajar-psikologi` memuat `belajar-psikologi.vercel.app`; proyek `personal-life-academy` memuat `personal-life-academy.vercel.app`. Jadi bukan dua aplikasi berbeda. [Fakta] Namun progres `localStorage` terpisah per domain/origin: membuka domain alias lain berarti progres tampak kosong. [Menunggu pemilik] Domain **kanonis** Inggris dan Public Speaking (yang ditautkan PLA dan dipakai harian) belum diputuskan; pilihan harus mengikuti domain tempat progres pemilik benar-benar hidup, dan alias lain sebaiknya diarahkan ke kanonis setelah keputusan — perubahan itu di luar tugas dokumen ini. [Fakta] Ketiga repo akademi kini publik; dokumen kerja Inggris masih menyebut private dan deskripsi repo masih "English Quest" — keputusan pemilik dibutuhkan, bukan diubah audit ini. [Fakta] Semua progres lokal per browser, tanpa akun/sinkron; PLA tidak bisa membaca progres akademi lain hari ini.
 
 ```mermaid
 flowchart TD
@@ -78,5 +80,12 @@ flowchart TD
 
 - Tidak ada penggabungan repo, pemindahan materi, atau penyalinan kurikulum ke PLA (drift dua sumber).
 - Perbaikan tiap akademi tetap di repo-nya, satu per satu, dengan persetujuan terpisah; blueprint ini tidak mengubah apa pun.
-- Keputusan pemilik yang menunggu: status publik tiga repo, domain resmi Inggris/Public Speaking, aktivasi env AI PLA.
+- [Menunggu pemilik] Status publik tiga repo, domain kanonis Inggris/Public Speaking (alias sudah terverifikasi satu proyek; yang belum diputuskan adalah pilihan kanonis), aktivasi env AI PLA, persetujuan implementasi blueprint oleh pemilik + ChatGPT.
 - Kriteria ekosistem bekerja: pengguna menyelesaikan tugas akademi lain dari rekomendasi PLA dan melaporkannya kembali <1 menit, tanpa merasa memakai empat aplikasi berbeda.
+
+## 8. Catatan keputusan final (PROMPT 05A)
+
+- **Struktur perjalanan yang disepakati:** PLA menentukan satu tindakan hari ini dari kondisi pemilik → sesi konsep singkat → praktik nyata → laporan besoknya → bukti/tren → penyesuaian rencana. Akademi pendukung masuk hanya sebagai satu tugas spesifik di dalam langkah itu, dengan alasan dan ukuran menit, lalu hasilnya dilaporkan kembali di PLA.
+- **Batas integrasi:** tanpa gabung repo/kode/database, tanpa SSO paksa, tanpa mencampur progres, tanpa memindahkan materi (drift dua sumber). Urutan: tautan kontekstual ke domain kanonis → laporan praktik manual → ekspor ringkasan atas izin → sinkronisasi hanya bila masalah ganti perangkat terbukti.
+- **Belum dapat dipastikan:** domain kanonis Inggris/Public Speaking; apakah pemilik benar-benar berpindah aplikasi untuk tugas spesifik; build live tiga akademi sama persis dengan commit repo (fetch teks SPA tidak membuktikan); kualitas materi per pelajaran (disampel strukturnya).
+- **Tahap berikutnya:** audit blueprint oleh pemilik + ChatGPT → keputusan yang menunggu → P0 roadmap. Tidak ada implementasi dari dokumen ini.
