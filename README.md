@@ -6,8 +6,27 @@ pendamping (Saka, Bibo, Qori), praktik nyata, refleksi, rencana
 jika–maka, ulangan berjeda, dan bukti perubahan berjenjang tanpa
 progres palsu (tanpa XP, tanpa streak yang menghukum).
 
-**Versi 1.4.0** (label versi juga tampil di tab Bukti dalam aplikasi).
+**Versi 1.6.0** (label versi juga tampil di tab Bukti dalam aplikasi).
 Live di https://personal-life-academy.vercel.app
+
+Versi 1.6.0: Beranda menampilkan peta "Menata hidup dari awal"
+sesuai urutan fondasi dari profil pengguna, dengan satu langkah
+terkecil hari ini tetap tunggal dan jelas. Materi uang diganti
+menjadi latihan rem anti-penipuan Berhenti–Periksa–Tanya (tekanan
+waktu, OTP/PIN/CVV, tautan/APK palsu, setor-dulu untuk
+hadiah/kerja/investasi, jalur resmi yang dicari sendiri, tanya orang
+tepercaya, dan langkah pertama bila sudah terlanjur), lengkap dengan
+kartu aman personal sebagai praktik. Onboarding mengenal hambatan
+"takut tertipu / kurang paham uang & HP" dan rencana menaikkan jalur
+Uang tepat setelah fokus. Hitungan jumlah pelajaran/fakultas dibuang
+dari Beranda.
+
+Versi 1.5.0: tampilan HP lebih ringkas dengan target sentuh minimum
+44px dan teks input 16px, layar Tujuan dan materi lebih bertahap,
+mode baca mengingat langkah asal dan bisa kembali ke sana, Tanya
+Guru menjadi percakapan tutor berlanjut (petunjuk dulu, tidak
+membocorkan jawaban soal), dan tab Bukti kosong memberi langkah
+pertama yang jelas.
 
 Versi 1.4.0 (PROMPT 04): durasi sesi jujur — alur dipilih dari
 anggaran waktu dan kondisi hari ini (ringkas 5 langkah ±4–5 menit

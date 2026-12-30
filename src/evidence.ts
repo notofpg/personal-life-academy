@@ -254,6 +254,7 @@ const OBSTACLE_ADAPT: Record<Profile["obstacle"], string> = {
   hp: "HP taruh di ruangan lain selama praktik ini.",
   lelah: "Lakukan versi duduk/rebahan yang paling ringan; berhenti bila badan menolak.",
   "bingung-mulai": "Langkah pertamanya sudah kutuliskan; kerjakan 2 menit pertamanya saja dulu.",
+  penipuan: "Aturannya tetap: berhenti dulu, jangan transfer/kirim kode saat ditekan, periksa lewat jalur resmi.",
   malu: "Versi paling aman: sendiri dulu atau ke orang paling aman, tanpa penonton.",
   uang: "Versi tanpa biaya: tidak perlu membeli apa pun untuk praktik ini.",
   waktu: "Versi 2 menit yang menempel pada momen yang sudah pasti terjadi.",
@@ -336,8 +337,8 @@ export function todayStep(args: {
 
   const teacherNote =
     sesi.mode === "ringkas"
-      ? `Hari ini kita ambil intinya saja: ${sesi.steps.length} langkah, ${sesi.estimateLabel} — konsep inti, satu cek, praktik terkecil, penutup singkat. Materi lengkapnya tidak hilang, tetap bisa dibuka dan diulang besok. Target rebahan malam ini ${plan.sleepTonight}.`
-      : `Kondisimu cukup untuk langkah ${sesi.sizeLabel} hari ini: ${sesi.steps.length} langkah, ${sesi.estimateLabel}, dari fokusmu sendiri. Target rebahan malam ini ${plan.sleepTonight}.`;
+      ? `Hari ini intinya saja, ${sesi.estimateLabel}. Satu langkah ini dulu — fondasi lain menyusul.`
+      : `Satu langkah dari fokusmu hari ini, ${sesi.estimateLabel}. Kerjakan ini dulu, yang lain menyusul.`;
 
   return {
     minutes,

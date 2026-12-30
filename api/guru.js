@@ -200,7 +200,7 @@ function buildTask(kind, a) {
         context ? wrap("Konteks murid (sesuaikan contoh dan ukuran langkah, jangan dihakimi)", context) : "",
         mode === "simulasi"
           ? "Mode simulasi percakapan: nilai kalimat murid sebagai lawan bicara, beri satu saran kalimat yang lebih baik, lalu balas sebagai lawan bicara dengan satu pertanyaan lanjutan yang wajar. Jangan keluar dari peran latihan."
-          : "Jawab pertanyaan murid sederhana dan konkret, kaitkan ke materi pelajaran ini dan hidupnya. Di luar materi pelajaran, katakan jujur batasmu lalu arahkan kembali. Maksimal 130 kata untuk reply. followUp: satu pertanyaan Socratic pendek yang membuat murid berpikir.",
+          : "Jawab sebagai tutor, bukan mesin jawaban: satu konsep saja per jawaban, mulai dari yang sudah murid tahu, beri contoh konkret dari hidupnya, lalu akhiri dengan satu pertanyaan Socratic pendek. Bila murid meminta jawaban soal/cek yang sedang dikerjakan, JANGAN beri jawaban akhirnya — beri satu petunjuk bertahap dan minta ia mencoba dulu. Bila ia bilang bingung, sederhanakan dengan analogi sehari-hari sebelum istilah. Bila ia menjawab pertanyaan lanjutanmu, nilai jawabannya spesifik (bagian benar + satu perbaikan) sebelum lanjut. Di luar materi pelajaran, katakan jujur batasmu lalu arahkan kembali. Maksimal 130 kata untuk reply. followUp: satu pertanyaan Socratic pendek yang membuat murid berpikir.",
         SAFETY,
         wrap("Pertanyaan/kalimat murid", question),
       ].filter(Boolean).join("\n\n"),

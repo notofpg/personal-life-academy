@@ -18,7 +18,7 @@ export interface Profile {
   energyBase: "sering-habis" | "naik-turun" | "cukup";
   ability: "dari-nol" | "sedikit" | "sudah-jalan";
   minutes: number;
-  obstacle: "hp" | "lelah" | "bingung-mulai" | "malu" | "uang" | "waktu" | "sendiri" | "lainnya";
+  obstacle: "hp" | "lelah" | "bingung-mulai" | "malu" | "uang" | "penipuan" | "waktu" | "sendiri" | "lainnya";
   obstacleText: string;
   goal30: string;
   habitPrivate: boolean;
@@ -31,6 +31,7 @@ export const OBSTACLE_LABEL: Record<Profile["obstacle"], string> = {
   "bingung-mulai": "Bingung mulai dari mana",
   malu: "Malu / tidak percaya diri",
   uang: "Uang sangat terbatas",
+  penipuan: "Takut tertipu / kurang paham uang & HP",
   waktu: "Waktu sempit karena kerja",
   sendiri: "Tidak ada yang menemani/mengingatkan",
   lainnya: "Lainnya",
@@ -79,6 +80,7 @@ const IF_THEN_BY_OBSTACLE: Record<Profile["obstacle"], { trigger: string; action
   "bingung-mulai": { trigger: "Jika bingung mulai dari mana", action: "maka aku membuka langkah hari ini di aplikasi dan mengerjakan 2 menit pertamanya" },
   malu: { trigger: "Jika malu memulai", action: "maka aku mulai dari versi paling kecil ke orang paling aman" },
   uang: { trigger: "Jika menerima uang", action: "maka aku menyisihkan sedikit dulu sebelum memakai" },
+  penipuan: { trigger: "Jika ada yang menekan untuk transfer/kirim kode sekarang", action: "maka aku berhenti, tutup chat/teleponnya, lalu periksa lewat jalur resmi dan tanya orang yang kupercaya" },
   waktu: { trigger: "Jika selesai makan malam", action: "maka aku sesi singkat sesuai menit yang kupilih" },
   sendiri: { trigger: "Jika merasa sendirian menjalani ini", action: "maka aku membuka aplikasi dan melaporkan hambatanku ke Saka" },
   lainnya: { trigger: "Jika hambatan datang", action: "maka aku kecilkan langkahnya, bukan berhenti" },
@@ -107,6 +109,10 @@ export function buildPlan(p: Profile): Plan {
     reasons.push(
       `Tidurmu sekarang sekitar ${(dur / 60).toFixed(1).replace(".", ",")} jam (rebahan ${toClock(sleepMins)}), jadi Tidur & Disiplin naik jadi prioritas kedua — energi adalah fondasi jalur lain.`,
     );
+  }
+  if (p.obstacle === "penipuan" && p.hardest !== "uang") {
+    if (!order.includes("uang")) order.splice(Math.min(1, order.length), 0, "uang");
+    reasons.push("Hambatanmu takut tertipu/kurang paham uang & HP, jadi Uang & Penghasilan naik tepat setelah fokusmu — mulai dari aman dari penipuan, bukan dari investasi.");
   }
   if (p.energyBase === "sering-habis" && p.hardest !== "tubuh" && !order.includes("tubuh")) {
     order.splice(Math.min(2, order.length), 0, "tubuh");

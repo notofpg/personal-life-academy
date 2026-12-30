@@ -205,7 +205,7 @@ function QuestionBlock(props: {
       {!done ? (
         <>
           <BigButton color={props.color} edge={props.edge} disabled={picked === null} onClick={() => setDone(true)}>
-            PERIKSA JAWABANKU
+            {picked === null ? "PILIH SATU JAWABAN DULU" : "PERIKSA JAWABANKU"}
           </BigButton>
           {hintsUsed < props.q.hints.length && (
             <GhostButton onClick={() => setHintsUsed(hintsUsed + 1)}>Minta petunjuk {hintsUsed + 1}</GhostButton>
@@ -486,6 +486,9 @@ export function LessonSession(props: {
   const [dialogResult, setDialogResult] = useState<{ cls: string; feedback: string; mode: string } | null>(null);
   const [ajarPage, setAjarPage] = useState(0);
   const [penutupPilihan, setPenutupPilihan] = useState<"" | "lanjut" | "kecilkan" | "belum">("");
+  // Mode baca dari batang bawah tidak boleh menghilangkan tempat:
+  // ingat langkah asal supaya ada jalan kembali yang jelas.
+  const [readReturn, setReadReturn] = useState<Step | null>(null);
 
   // Setiap langkah baru mulai dari atas: tombol LANJUT ada di bawah, dan
   // tanpa ini pemula mendarat di tengah langkah berikutnya dan mengira
@@ -837,9 +840,14 @@ export function LessonSession(props: {
               text={`${props.stepInfo.teacherNote} Hari ini satu hal saja: ${lesson.goal}`}
             />
             {props.profile && props.plan && (
-              <p className="rounded-3xl bg-[var(--surface-2)] px-5 py-4 font-semibold">
-                {whyThisLesson({ profile: props.profile, plan: props.plan, lesson })}
-              </p>
+              <details className="rounded-3xl bg-[var(--surface-2)] px-5 py-3">
+                <summary className="font-display flex min-h-11 cursor-pointer items-center text-base font-bold">
+                  Kenapa pelajaran ini untuk hidupmu?
+                </summary>
+                <p className="pb-2 font-semibold leading-relaxed">
+                  {whyThisLesson({ profile: props.profile, plan: props.plan, lesson })}
+                </p>
+              </details>
             )}
             {memoryNotes.length > 0 && (
               <section aria-label="Yang guru ingat tentangmu" className="rounded-3xl border-2 border-dashed border-[var(--accent)] bg-[var(--surface)] p-5">
@@ -910,16 +918,18 @@ export function LessonSession(props: {
                 </button>
               </div>
             </section>
-            <section aria-label="Langkahmu hari ini" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
-              <h2 className="font-display text-lg font-bold">Langkahmu hari ini, dari kondisimu</h2>
-              <ul className="mt-2 list-disc space-y-1 pl-5 font-semibold">
+            <details className="rounded-3xl bg-[var(--surface)] px-5 py-3 shadow-sm">
+              <summary className="font-display flex min-h-11 cursor-pointer items-center text-base font-bold">
+                Ukuran sesimu hari ini: {props.stepInfo.estimateLabel} ({props.stepInfo.sizeLabel}) — kenapa segini?
+              </summary>
+              <ul className="list-disc space-y-1 pb-2 pl-5 font-semibold">
                 {props.stepInfo.reasons.map((r, i) => (
                   <li key={i}>{r}</li>
                 ))}
                 <li>{props.stepInfo.windowLabel}</li>
                 <li>Alur sesi {props.stepInfo.estimateLabel}: {props.stepInfo.flowLabel}.</li>
               </ul>
-            </section>
+            </details>
             {mode === "standar" && (
               <>
                 <details className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
@@ -996,6 +1006,16 @@ export function LessonSession(props: {
 
         {step === "ajar" && (
           <>
+            {readReturn && readReturn !== "ajar" && (
+              <button
+                type="button"
+                onClick={() => { const back = readReturn; setReadReturn(null); setStep(back); }}
+                className="btn-chunky font-display flex min-h-12 w-full items-center justify-center gap-2 rounded-3xl px-5 py-3 font-bold text-white"
+                style={{ background: meta.color, ["--btn-edge" as string]: meta.edge }}
+              >
+                <ArrowLeft size={20} aria-hidden /> Kembali ke langkahmu: {STEP_LABEL[readReturn] ?? readReturn}
+              </button>
+            )}
             <ReadAloud teacher={meta.teacher} segments={readSegments} color={meta.color} edge={meta.edge} />
             <div className="flex items-center justify-between" aria-label={`Materi bagian ${ajarPage + 1} dari ${lengkap ? 3 : 2}`}>
               <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
@@ -1018,11 +1038,17 @@ export function LessonSession(props: {
                   </section>
                 )}
                 <section aria-label="Konsep inti" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
-                  <h2 className="font-display text-lg font-bold">Konsep inti</h2>
+                  <h2 className="font-display text-lg font-bold">Konsep inti — satu ide dulu</h2>
+                  <p className="mt-1 rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-semibold leading-relaxed">
+                    Tujuan kita: {lesson.goal} Baca pelan-pelan, tidak perlu menghafal kalimatnya — yang penting idenya masuk.
+                  </p>
                   {lesson.teach.map((para, i) => (
-                    <p key={i} className="mb-3 mt-2 font-semibold leading-relaxed last:mb-0">
-                      {para}
-                    </p>
+                    <div key={i} className="mt-4 flex gap-3">
+                      <span aria-hidden className="font-display flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white" style={{ background: meta.color }}>
+                        {i + 1}
+                      </span>
+                      <p className="min-w-0 font-semibold leading-relaxed">{para}</p>
+                    </div>
                   ))}
                 </section>
                 {deep && (
@@ -1109,7 +1135,7 @@ export function LessonSession(props: {
                 {ajarPage === 0 ? "LANJUT: CARA & CONTOH" : "LANJUT: KASUS & RINGKASAN"}
               </BigButton>
             ) : (
-              <BigButton color={meta.color} edge={meta.edge} onClick={() => setStep("cek")}>
+              <BigButton color={meta.color} edge={meta.edge} onClick={() => { setReadReturn(null); setStep("cek"); }}>
                 SUDAH DIBACA, CEK PEMAHAMANKU
               </BigButton>
             )}
@@ -1217,6 +1243,21 @@ export function LessonSession(props: {
                   Metodeku berubah karena jawabanmu: dari teori ke kasus dan contoh terkerjakan. Kalau masih macet, ketuk Tanya {meta.teacher} bebas di atas dan ceritakan bagian yang membingungkan.
                 </p>
               </section>
+            )}
+            {!explainResult && (
+              <div>
+                <p className="mb-2 text-sm font-extrabold text-[var(--dim)]">Bingung mulai dari mana? Ketuk kerangka kalimat ini, lalu lanjutkan dengan bahasamu:</p>
+                <div className="flex flex-wrap gap-2">
+                  {["Menurutku intinya adalah…", "Ini penting karena…", "Di hidupku, contohnya…"].map((starter) => (
+                    <Chip
+                      key={starter}
+                      label={starter}
+                      active={false}
+                      onClick={() => setExplainText((prev) => (prev.trim() ? `${prev.trim()} ${starter} ` : `${starter} `))}
+                    />
+                  ))}
+                </div>
+              </div>
             )}
             <label className="block">
               <span className="font-display text-base font-bold">Jawabanmu dengan bahasa sendiri</span>
@@ -1371,6 +1412,8 @@ export function LessonSession(props: {
                 </p>
               )}
             </section>
+            <p className="font-display text-lg font-bold">Sudah kamu lakukan praktiknya?</p>
+            <p className="-mt-3 text-sm font-bold text-[var(--dim)]">Jawab jujur — “belum sempat” bukan kegagalan, itu bahan untuk mengecilkan target besok.</p>
             {(
               [
                 ["selesai", "SUDAH KULAKUKAN", true],
@@ -1802,7 +1845,7 @@ export function LessonSession(props: {
             type="button"
             onClick={() => {
               setAskOpen(true);
-              window.setTimeout(() => askRef.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+              window.setTimeout(() => askRef.current?.scrollIntoView({ block: "start", behavior: "auto" }), 80);
             }}
             className="font-display flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-2 font-bold text-white"
             style={{ background: meta.color }}
@@ -1812,6 +1855,7 @@ export function LessonSession(props: {
           <button
             type="button"
             onClick={() => {
+              if (step !== "ajar") setReadReturn(step);
               setAjarPage(0);
               setStep("ajar");
             }}
@@ -1869,6 +1913,12 @@ function localAskAnswer(lesson: Lesson, question: string): { reply: string; foll
       followUp: "Coba sebutkan satu contohnya dari harimu sendiri.",
     };
   }
+  if (/(sederhana|bingung|tidak paham|nggak paham|ga paham|susah)/.test(q)) {
+    return {
+      reply: `Pelan-pelan, satu ide saja: ${deep?.summary ?? lesson.goal} Bayangkan contohnya: ${lesson.example} Tidak perlu paham semuanya sekarang — pegang satu ide itu dulu.`,
+      followUp: "Bagian mana yang masih paling membingungkan: idenya, contohnya, atau cara memulainya di hidupmu?",
+    };
+  }
   if (/(contoh|misalnya|gimana|bagaimana|caranya)/.test(q)) {
     return {
       reply: `Contoh dari materi kita: ${lesson.example} Langkah bertahapnya: ${(deep?.steps ?? []).join(" → ") || lesson.practice}`,
@@ -1885,31 +1935,40 @@ function AskTeacher(props: { lesson: Lesson; teacher: string; color: string; edg
   const open = props.open;
   const setOpen = props.onOpenChange;
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState<{ reply: string; followUp: string; mode: string } | null>(null);
+  // Percakapan tutor berlanjut dalam sesi ini: pertanyaan lanjutan guru
+  // bisa langsung dijawab, riwayatnya ikut jadi konteks giliran berikutnya.
+  const [thread, setThread] = useState<{ from: "murid" | "guru"; text: string; mode?: string }[]>([]);
   const [asking, setAsking] = useState(false);
   const deep = deepOf(props.lesson.id);
 
-  const ask = async () => {
-    const q = question.trim();
-    if (!q) return;
+  const ask = async (raw?: string) => {
+    const q = (raw ?? question).trim();
+    if (!q || asking) return;
+    setQuestion("");
+    setThread((t) => [...t, { from: "murid", text: q }]);
     setAsking(true);
+    const history = thread.slice(-4).map((m) => `${m.from === "murid" ? "Murid" : props.teacher}: ${m.text}`).join(" | ");
     try {
       const r = await Promise.race([
         api.askTeacher({
           lessonTitle: props.lesson.title,
           concept: `${props.lesson.goal} ${props.lesson.teach.join(" ")} ${deep?.summary ?? ""}`.slice(0, 1500),
           question: q,
-          context: props.context,
+          context: `${props.context}${history ? ` Percakapan sebelumnya: ${history}` : ""}`.slice(0, 600),
           mode: "tanya",
         }),
         new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timeout")), 20000)),
       ]);
       if (r.source !== "ai" || !r.reply) throw new Error(r.notice || "ai_unavailable");
-      setAnswer({ reply: r.reply, followUp: r.followUp, mode: "jawaban Guru AI" });
+      setThread((t) => [...t, { from: "guru", text: r.followUp && !r.reply.includes(r.followUp) ? `${r.reply}\n\n${props.teacher} balik bertanya: ${r.followUp}` : r.reply, mode: "jawaban Guru AI" }]);
     } catch (e) {
       const local = localAskAnswer(props.lesson, q);
       const notice = e instanceof Error && e.message !== "timeout" && e.message !== "ai_unavailable" ? e.message : "";
-      setAnswer({ ...local, mode: notice ? `jawaban lokal dari materi pelajaran — ${notice} — bukan pura-pura AI` : "jawaban lokal dari materi pelajaran (Guru AI tidak terjangkau) — bukan pura-pura AI" });
+      setThread((t) => [...t, {
+        from: "guru",
+        text: `${local.reply}\n\n${props.teacher} balik bertanya: ${local.followUp}`,
+        mode: notice ? `jawaban lokal dari materi pelajaran — ${notice} — bukan pura-pura AI` : "jawaban lokal dari materi pelajaran (Guru AI tidak terjangkau) — bukan pura-pura AI",
+      }]);
     }
     setAsking(false);
   };
@@ -1929,9 +1988,39 @@ function AskTeacher(props: { lesson: Lesson; teacher: string; color: string; edg
     <section aria-label="Tanya guru bebas" className="mt-5 space-y-3 rounded-3xl border-2 border-dashed border-[var(--accent)] bg-[var(--surface)] p-5">
       <h2 className="font-display text-lg font-bold">Tanya {props.teacher} bebas — Guru AI-mu</h2>
       <p className="text-sm font-bold text-[var(--dim)]">
-        Ini Guru AI yang mengajarimu di sesi ini, bukan chatbot umum: {props.teacher} menjawab dengan konteks materimu, profilmu, dan kelemahan yang tercatat, lalu balik bertanya supaya kamu berpikir. Bila Guru AI tidak terjangkau, jawaban lokal dari materi dipakai dan dilabeli jujur. Soal kesehatan,
-        keuangan pribadi, dan fatwa ada batas amannya — akan dikatakan jujur, bukan dikarang.
+        {props.teacher} menjawab dari materimu dan hidupmu, lalu balik bertanya — jawab di kotak yang sama, percakapannya berlanjut.
+        Bila Guru AI tidak terjangkau, jawaban lokal dari materi dipakai dan dilabeli jujur.
       </p>
+      {thread.length === 0 && (
+        <div>
+          <p className="mb-2 text-sm font-extrabold text-[var(--dim)]">Mulai cepat, ketuk satu:</p>
+          <div className="flex flex-wrap gap-2">
+            {[
+              "Jelaskan lebih sederhana, aku masih bingung",
+              "Beri contoh dari hidup sehari-hari",
+              "Kenapa aku tetap gagal padahal sudah tahu caranya?",
+            ].map((starter) => (
+              <Chip key={starter} label={starter} active={false} onClick={() => void ask(starter)} />
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="space-y-3" aria-live="polite">
+        {thread.map((m, i) =>
+          m.from === "murid" ? (
+            <p key={i} className="ml-8 rounded-3xl rounded-br-md bg-[var(--surface-2)] px-4 py-3 font-semibold leading-relaxed">
+              <span className="mb-0.5 block text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">Kamu</span>
+              {m.text}
+            </p>
+          ) : (
+            <div key={i}>
+              <TeacherBubble teacher={props.teacher} text={m.text} />
+              {m.mode && <p className="mt-1 text-xs font-bold text-[var(--dim)]">{m.mode}</p>}
+            </div>
+          ),
+        )}
+        {asking && <p role="status" className="font-bold text-[var(--dim)]">{props.teacher} sedang berpikir…</p>}
+      </div>
       <label className="block">
         <span className="sr-only">Pertanyaanmu untuk guru</span>
         <textarea
@@ -1940,25 +2029,14 @@ function AskTeacher(props: { lesson: Lesson; teacher: string; color: string; edg
           onChange={(e) => setQuestion(e.target.value)}
           rows={3}
           maxLength={500}
-          placeholder="Misalnya: kenapa aku tetap gagal padahal sudah tahu caranya?"
+          placeholder={thread.length > 0 ? "Jawab pertanyaan guru, atau tanya lagi…" : "Misalnya: kenapa aku tetap gagal padahal sudah tahu caranya?"}
           className="w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 font-semibold"
         />
       </label>
-      <BigButton color={props.color} edge={props.edge} disabled={!question.trim() || asking} onClick={ask}>
-        {asking ? "GURU SEDANG BERPIKIR…" : `TANYA ${props.teacher.toUpperCase()}`}
+      <BigButton color={props.color} edge={props.edge} disabled={!question.trim() || asking} onClick={() => void ask()}>
+        {asking ? "GURU SEDANG BERPIKIR…" : thread.length > 0 ? `JAWAB / TANYA ${props.teacher.toUpperCase()} LAGI` : `TANYA ${props.teacher.toUpperCase()}`}
       </BigButton>
-      {answer && (
-        <div className="space-y-2">
-          <TeacherBubble teacher={props.teacher} text={answer.reply} />
-          {answer.followUp && (
-            <p className="rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-semibold">
-              {props.teacher} balik bertanya: {answer.followUp}
-            </p>
-          )}
-          <p className="text-xs font-bold text-[var(--dim)]">{answer.mode}</p>
-        </div>
-      )}
-      <GhostButton onClick={() => setOpen(false)}>Tutup tanya guru</GhostButton>
+      <GhostButton onClick={() => setOpen(false)}>Tutup tanya guru (percakapan tetap tersimpan di sesi ini)</GhostButton>
     </section>
   );
 }

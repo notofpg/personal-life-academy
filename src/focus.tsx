@@ -706,6 +706,7 @@ export function focusTarget(args: {
         : "HP ditaruh di ruangan lain selama praktik ini.",
     lelah: "Dikerjakan di jam energimu paling ada, bukan menunggu malam.",
     "bingung-mulai": "Mulai dari 2 menit pertama saja; sisanya bonus.",
+    penipuan: "Tanpa transfer, tanpa kirim kode, tanpa klik tautan dari orang asing selama praktik ini.",
     malu:
       profile.hardest === "komunikasi"
         ? "Ke orang paling aman dulu; satu kalimat cukup, tidak perlu obrolan panjang."

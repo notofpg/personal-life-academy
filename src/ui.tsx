@@ -21,7 +21,7 @@ export function BigButton(props: {
       type="button"
       disabled={props.disabled}
       onClick={props.onClick}
-      className="btn-chunky font-display w-full rounded-3xl px-6 py-4 text-xl font-bold text-white disabled:opacity-50"
+      className="btn-chunky font-display min-h-14 w-full rounded-3xl px-5 py-4 text-lg font-bold leading-tight text-white disabled:opacity-50 sm:text-xl"
       style={
         {
           background: props.color ?? "var(--accent)",
@@ -52,7 +52,7 @@ export function TeacherBubble(props: { teacher: string; text: string }) {
       <img
         src={TEACHER_AVATAR[props.teacher] ?? sakaAvatar}
         alt={`${props.teacher}, gurumu`}
-        className="h-14 w-14 shrink-0 rounded-2xl object-cover"
+        className="h-12 w-12 shrink-0 rounded-2xl object-cover sm:h-14 sm:w-14"
         width={56}
         height={56}
       />
@@ -70,7 +70,7 @@ export function Chip(props: { label: string; active: boolean; onClick: () => voi
       type="button"
       aria-pressed={props.active}
       onClick={props.onClick}
-      className={`rounded-full border-2 px-4 py-2.5 text-sm font-extrabold transition-colors ${
+      className={`min-h-11 rounded-full border-2 px-4 py-2.5 text-sm font-extrabold transition-colors ${
         props.active
           ? "border-[var(--accent)] bg-[var(--accent)] text-white"
           : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"

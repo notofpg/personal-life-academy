@@ -220,12 +220,12 @@ export const PATHS: Path[] = [
         ifThen: { trigger: "Jika menerima uang/penghasilan", action: "maka aku menyisihkan sebagian kecil dulu sebelum memakai" },
       },
       {
-        title: "Waspada utang dan janji cepat kaya",
+        title: "Berhenti–Periksa–Tanya sebelum uang keluar",
         teach:
-          "Pinjaman online berbunga tinggi dan skema “cepat kaya” memakan orang yang sedang terdesak — bunganya tumbuh lebih cepat daripada penghasilan. Aturan aman: jangan berutang untuk konsumsi, jangan setor uang untuk “investasi” yang menjanjikan untung pasti, dan cek legalitas di OJK sebelum percaya.",
-        practice: "Periksa satu tawaran pinjaman/investasi yang pernah kamu lihat: cari tahu bunga/biaya totalnya dan legalitasnya, tanpa mendaftar.",
-        practiceHeavy: "Hapus/unfollow satu akun yang menjanjikan kaya cepat hari ini.",
-        ifThen: { trigger: "Jika ditawari untung cepat", action: "maka aku berhenti, cek OJK, dan tidak setor apa pun hari itu" },
+          "Penipu menang bukan karena korbannya bodoh, tapi karena korban dibuat panik, malu, atau terburu-buru sampai tidak sempat berpikir. Aturan pelindungnya sederhana: berhenti, periksa lewat jalur resmi yang kamu cari sendiri, lalu tanya orang yang kamu percaya. Kode OTP, PIN, dan kata sandi tidak pernah diberikan ke siapa pun — termasuk yang mengaku bank, kurir, atau petugas.",
+        practice: "Tulis kalimat penolakmu di catatan HP: “Saya tidak transfer/kirim kode hari ini. Saya periksa dulu lewat jalur resmi.” Lalu simpan nomor resmi bank/e-wallet-mu dari kartu atau aplikasi resminya.",
+        practiceHeavy: "Ucapkan sekali kalimat ini: “Saya berhenti dulu, saya periksa lewat jalur resmi.”",
+        ifThen: { trigger: "Jika ada yang menekan untuk transfer/kirim kode sekarang", action: "maka aku berhenti, tutup chat/teleponnya, lalu periksa lewat jalur resmi dan tanya orang yang kupercaya" },
       },
     ],
   },

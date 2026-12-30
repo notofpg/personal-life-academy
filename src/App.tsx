@@ -6,7 +6,6 @@ import {
   BookOpen,
   Check,
   ChevronDown,
-  Clapperboard,
   Download,
   Home,
   Play,
@@ -409,6 +408,7 @@ export function App() {
             reviews={reviews}
             upcoming={upcomingReviews(lessons, today)}
             openLesson={openLesson}
+            goTab={goTab}
             onEditProfile={() => setEditingProfile(true)}
             onExport={() => exportData.mutate()}
             exporting={exportData.isPending}
@@ -658,7 +658,7 @@ function Onboarding(props: {
           <>
             <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
             <TeacherBubble teacher="Saka" text="Jam berapa kamu biasanya rebahan dan bangun? Dari sini kuhitung target tidur malam ini — digeser pelan, bukan dipaksa." />
-            <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3">
               <label className="block rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
                 <span className="font-display text-base font-bold">Biasanya rebahan</span>
                 <input type="time" value={sleepAt} onChange={(e) => setSleepAt(e.target.value || "00:00")} className="mt-2 w-full rounded-2xl border-2 border-[var(--border)] px-3 py-3 text-lg font-extrabold" aria-label="Jam biasanya rebahan" />
@@ -872,7 +872,6 @@ function PlanCard(props: { profile: Profile; plan: Plan }) {
                   {i + 1}
                 </span>
                 {pathMeta(id).name}
-                <span className="text-sm font-bold text-[var(--dim)]">· {lessonsOf(id).length} pelajaran</span>
               </li>
             ))}
           </ol>
@@ -900,26 +899,33 @@ function PlanCard(props: { profile: Profile; plan: Plan }) {
 // ringkas yang langsung mengubah ukuran langkah, dan strip fokus kecil.
 // Statistik fakultas, kurikulum, dan peta semua bab ada di tab Akademi.
 
-function FocusStrip(props: {
-  pathId: PathId;
+function FoundationMap(props: {
+  plan: Plan;
   lessons: LessonsState;
   currentId: string;
   openLesson: (id: string, review?: boolean) => void;
   goTab: (t: Tab) => void;
 }) {
-  const meta = pathMeta(props.pathId);
-  const list = lessonsOf(props.pathId);
+  const safety = lessonById("uang-4") ?? (lessonsOf("uang")[0] as Lesson);
+  const safetyDone = props.lessons.lessons[safety.id]?.status === "bukti-sementara";
+  const nextOf = (pathId: PathId): { lesson: Lesson; label: string } => {
+    const list = lessonsOf(pathId);
+    for (const lesson of list) {
+      const st = props.lessons.lessons[lesson.id]?.status;
+      if (st === "perlu-diulang") return { lesson, label: "Perlu diulang" };
+      if (st !== "bukti-sementara") return { lesson, label: lesson.id === props.currentId ? "Langkahmu hari ini" : "Lanjut dari sini" };
+    }
+    return { lesson: list[list.length - 1] as Lesson, label: "Fondasi terbukti — ulangan tetap jalan" };
+  };
   return (
-    <section aria-label={`Jalur fokus ${meta.name}`} className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
-      <div className="flex items-center justify-between gap-3">
-        <p className="font-display text-base font-bold leading-tight">
-          Jalur fokusmu: {meta.name}
-          <span className="block text-xs font-extrabold text-[var(--dim)]">
-            bersama {meta.teacher} ·{" "}
-            {list.filter((l) => props.lessons.lessons[l.id]?.status === "bukti-sementara").length}/{list.length} bukti
-            sementara
-          </span>
-        </p>
+    <section aria-label="Menata hidup dari awal" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-bold leading-tight">Menata hidup dari awal</h2>
+          <p className="text-sm font-bold text-[var(--dim)]">
+            Urutannya dari profilmu. Satu fondasi, buktikan lewat praktik nyata, baru naik — tidak perlu semuanya hari ini.
+          </p>
+        </div>
         <button
           type="button"
           onClick={() => props.goTab("jalur")}
@@ -928,32 +934,54 @@ function FocusStrip(props: {
           Akademi <ArrowRight size={16} aria-hidden />
         </button>
       </div>
-      <ol className="mt-3 flex items-start justify-between" aria-label="Bab jalur fokus">
-        {list.map((lesson, i) => {
-          const p = props.lessons.lessons[lesson.id];
-          const done = p?.status === "bukti-sementara";
-          const weak = p?.status === "perlu-diulang";
-          const current = lesson.id === props.currentId;
+
+      <button
+        type="button"
+        onClick={() => props.openLesson(safety.id)}
+        className="mt-3 flex min-h-14 w-full items-center gap-3 rounded-3xl border-2 border-amber-400 bg-amber-50 p-3.5 text-left dark:bg-amber-950/40"
+      >
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white">
+          <ShieldCheck size={22} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="font-display block font-bold leading-tight">Perlindungan tambahan: aman dari penipuan</span>
+          <span className="block text-sm font-semibold text-[var(--dim)]">
+            {safety.title}. Kerjakan setelah sesi utama hari ini — atau sekarang bila ada yang sedang menekanmu soal uang.
+          </span>
+        </span>
+        <span className="shrink-0 text-xs font-extrabold text-amber-700 dark:text-amber-300">
+          {safetyDone ? "Sudah terbukti" : "Setelah sesi utama"}
+        </span>
+      </button>
+
+      <ol className="mt-2 space-y-1.5" aria-label="Urutan fondasi personalmu">
+        {props.plan.order.map((pathId, i) => {
+          const meta = pathMeta(pathId);
+          const { lesson, label } = nextOf(pathId);
+          const isFocus = pathId === props.plan.focus;
           return (
-            <li key={lesson.id} className="flex flex-col items-center">
+            <li key={pathId}>
               <button
                 type="button"
                 onClick={() => props.openLesson(lesson.id)}
-                aria-label={`${lesson.title} — ${statusLabel(p)}${current ? ", langkahmu hari ini" : ""}`}
-                aria-current={current ? "step" : undefined}
-                className={`font-display flex h-11 w-11 items-center justify-center rounded-full text-base font-bold ${
-                  current ? "ring-4 ring-[var(--surface-2)]" : ""
-                }`}
-                style={{
-                  background: done ? "var(--green)" : weak ? "var(--amber)" : current ? meta.color : "var(--surface-2)",
-                  color: done || weak || current ? "#fff" : "var(--dim)",
-                }}
+                aria-label={`${meta.name}: ${lesson.title} — ${label}`}
+                className="flex min-h-14 w-full items-center gap-3 rounded-3xl px-3 py-2.5 text-left hover:bg-[var(--surface-2)]"
               >
-                {done ? <Check size={20} aria-hidden /> : weak ? <RotateCcw size={18} aria-hidden /> : i + 1}
+                <span
+                  className="font-display flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-base font-bold text-white"
+                  style={{ background: meta.color }}
+                >
+                  {i + 1}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="font-display block font-bold leading-tight">
+                    {meta.name}
+                    {isFocus ? <span className="text-sm font-extrabold text-[var(--accent)]"> · fokusmu</span> : null}
+                  </span>
+                  <span className="block text-sm font-semibold leading-snug text-[var(--dim)]">{lesson.title}</span>
+                </span>
+                <span className="shrink-0 text-xs font-extrabold text-[var(--dim)]">{label}</span>
               </button>
-              <span className="mt-1 text-[10px] font-extrabold text-[var(--dim)]">
-                {current ? "hari ini" : done ? "bukti" : weak ? "ulang" : `bab ${i + 1}`}
-              </span>
             </li>
           );
         })}
@@ -992,7 +1020,7 @@ function Beranda(props: {
         <img
           src={heroAcademy}
           alt="Qori, Bibo, dan Saka di depan gedung akademi"
-          className="h-24 w-full object-cover object-[center_68%] sm:h-44"
+          className="h-20 w-full object-cover object-[center_68%] sm:h-44"
         />
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-4 pt-10 text-white">
           <h1 className="font-display text-2xl font-bold leading-tight">
@@ -1014,30 +1042,19 @@ function Beranda(props: {
         }
       />
 
-      <section aria-label="Langkah hari ini" className="rounded-3xl p-5 text-white" style={{ background: targetMeta.color }}>
+      <section aria-label="Langkah hari ini" className="rounded-3xl p-4 text-white sm:p-5" style={{ background: targetMeta.color }}>
         <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">
           {review
             ? "Ulangan tertunda · dari ingatan, tanpa membuka materi"
             : `Langkah terkecilmu hari ini · ${meta.name} · bersama ${meta.teacher}`}
         </p>
-        <h2 className="font-display mt-1 text-2xl font-bold leading-tight">{target.title}</h2>
+        <h2 className="font-display mt-1 text-xl font-bold leading-tight sm:text-2xl">{target.title}</h2>
         <p className="mt-1 font-semibold opacity-90">{review ? "Jawab varian soal dan jelaskan dari ingatan." : next.goal}</p>
         {!review && (
           <>
             <p className="mt-1 text-sm font-bold opacity-90">Praktik nyata (di luar sesi aplikasi): {stepInfo.practiceText}</p>
           </>
         )}
-        <div className="mt-3 flex flex-wrap gap-2 text-xs font-extrabold">
-          <span className="rounded-full bg-white/20 px-3 py-1.5">
-            {review ? "Ulangan ±3–4 menit" : `Sesi ${stepInfo.estimateLabel} · ${stepInfo.stepCount} langkah · ${stepInfo.sizeLabel}`}
-          </span>
-          <span className="rounded-full bg-white/20 px-3 py-1.5">Rebahan malam ini {plan.sleepTonight}</span>
-          {!review && videoOf(next.id) && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1.5">
-              <Clapperboard size={13} aria-hidden /> Video {meta.teacher} + topik {videoOf(next.id)?.duration} tersedia · mode baca · Guru AI
-            </span>
-          )}
-        </div>
       </section>
 
       <BigButton
@@ -1049,6 +1066,11 @@ function Beranda(props: {
           <Play size={24} aria-hidden /> {review ? "KERJAKAN ULANGAN" : "MULAI SESI HARI INI"}
         </span>
       </BigButton>
+      <p className="px-2 text-center text-sm font-bold text-[var(--dim)]">
+        {review ? "Ulangan ±3–4 menit" : `Sesi ${stepInfo.estimateLabel} · ${stepInfo.stepCount} langkah · ${stepInfo.sizeLabel}`}
+        {" · "}Rebahan malam ini {plan.sleepTonight}
+        {!review && videoOf(next.id) ? ` · Video ${meta.teacher} + topik ${videoOf(next.id)?.duration} · mode baca · Guru AI` : ""}
+      </p>
 
       <section aria-label="Kondisi hari ini" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
         <p className="font-display text-base font-bold">Energimu hari ini?</p>
@@ -1081,8 +1103,8 @@ function Beranda(props: {
         </button>
       </section>
 
-      <FocusStrip
-        pathId={plan.focus}
+      <FoundationMap
+        plan={plan}
         lessons={props.lessons}
         currentId={next.id}
         openLesson={props.openLesson}
@@ -1263,19 +1285,18 @@ function Jalur(props: {
 }) {
   const focusFaculty = FACULTIES.find((f) => f.paths.includes(props.plan.focus))?.id ?? FACULTIES[0]?.id ?? "";
   const [openId, setOpenId] = useState<string>(focusFaculty);
-  const doneTotal = LESSONS.filter((l) => props.lessons.lessons[l.id]?.status === "bukti-sementara").length;
 
   return (
     <div className="space-y-4 pb-4">
       <header>
         <h1 className="font-display text-3xl font-bold">Akademi</h1>
         <p className="font-bold text-[var(--dim)]">
-          8 fakultas · {LESSONS.length} pelajaran fondasi terisi penuh · {doneTotal} bukti sementara
+          Mulai dari fokusmu, fondasi lain menyusul satu per satu. Yang penting bukti praktiknya, bukan banyaknya.
         </p>
       </header>
       <TeacherBubble
         teacher="Saka"
-        text="Ini sekolah kehidupanmu: delapan fakultas, masing-masing dengan program dan tahap fondasi yang benar-benar bermateri. Tahap lanjutan yang belum dibuat kutandai jujur — tidak kupalsukan jadi pelajaran. Fakultas fokusmu kubuka duluan."
+        text="Delapan fakultas, semuanya bermateri fondasi. Fakultas fokusmu kubuka duluan — mulai dari sana, yang lain menyusul. Tahap lanjutan yang belum dibuat kutandai jujur."
       />
 
       <Suspense fallback={<LoadingScreen label="Menyiapkan kurikulum jalur fokus…" />}>
@@ -1312,7 +1333,7 @@ function Jalur(props: {
                   {isFocus ? " · fokusmu" : ""}
                 </span>
                 <span className="block text-sm font-semibold opacity-90">
-                  Program: {faculty.program} · {done}/{facultyLessons.length} bukti sementara
+                  Program: {faculty.program}{done > 0 ? ` · ${done} bukti sementara` : ""}
                 </span>
               </span>
               <ChevronDown size={24} aria-hidden className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
@@ -1414,6 +1435,7 @@ function Bukti(props: {
   reviews: Lesson[];
   upcoming: { lesson: Lesson; due: string }[];
   openLesson: (id: string, review?: boolean) => void;
+  goTab: (t: Tab) => void;
   onEditProfile: () => void;
   onExport: () => void;
   exporting: boolean;
@@ -1440,6 +1462,19 @@ function Bukti(props: {
         <h1 className="font-display text-3xl font-bold">Bukti Perubahan</h1>
         <p className="font-bold text-[var(--dim)]">Bukan XP, bukan klik — bukti dari cek, penjelasanmu, praktik nyata, dan ulangan tertunda.</p>
       </header>
+
+      {entries.length === 0 && (
+        <section aria-label="Belum ada bukti" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+          <h2 className="font-display text-lg font-bold">Belum ada bukti — dan itu titik mulai yang jujur</h2>
+          <p className="mt-1 font-semibold text-[var(--dim)]">
+            Bukti pertamamu muncul setelah satu sesi: cek pemahaman, jelaskan dengan bahasamu, lalu praktik kecil nyata.
+            Tidak perlu sempurna, yang penting benar-benar dikerjakan.
+          </p>
+          <div className="mt-4">
+            <BigButton onClick={() => props.goTab("beranda")}>MULAI SESI PERTAMAKU</BigButton>
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         {(
@@ -1589,7 +1624,7 @@ function Bukti(props: {
         </p>
       </div>
       <p className="px-1 pb-2 text-center text-xs font-bold text-[var(--dim)]">
-        Personal Life Academy · versi 1.4.0
+        Personal Life Academy · versi 1.6.0
       </p>
     </div>
   );
