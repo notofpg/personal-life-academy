@@ -1757,7 +1757,7 @@ function Bukti(props: {
         </p>
       </div>
       <p className="px-1 pb-2 text-center text-xs font-bold text-[var(--dim)]">
-        Personal Life Academy · versi 1.8.0
+        Personal Life Academy · versi 1.9.0
       </p>
     </div>
   );

@@ -6,8 +6,20 @@ pendamping (Saka, Bibo, Qori), praktik nyata, refleksi, rencana
 jika–maka, ulangan berjeda, dan bukti perubahan berjenjang tanpa
 progres palsu (tanpa XP, tanpa streak yang menghukum).
 
-**Versi 1.8.0** (label versi juga tampil di tab Bukti dalam aplikasi).
+**Versi 1.9.0** (label versi juga tampil di tab Bukti dalam aplikasi).
 Live di https://personal-life-academy.vercel.app
+
+Versi 1.9.0: suara guru AI (Gemini TTS) lewat endpoint server
+`api/suara.js` membacakan teks materi (Saka/Bibo/Qori bersuara
+berbeda); key hanya di environment server `GEMINI_API_KEY_1`, tidak
+pernah di frontend/repo. Rekaman di-cache di penyimpanan bersama
+server (30 hari) dan IndexedDB perangkat, jadi dengar ulang tidak
+membakar kuota. Baris personal (nama, kondisi, hambatan, tujuan)
+tidak pernah dikirim ke TTS — selalu suara perangkat. Bila key belum
+terpasang, kuota habis, atau batas tercapai, suara perangkat
+otomatis jadi cadangan dengan label jujur menyebut alasannya.
+Endpoint fail-closed seperti Guru AI: tanpa `GEMINI_API_KEY_1` dan
+penyimpanan pembatas Upstash, Gemini tidak dipanggil.
 
 Versi 1.8.0: tata letak dirapikan total mengikuti pola aplikasi
 belajar/pendamping mobile-first yang terbukti (satu tombol utama pendek
@@ -74,8 +86,9 @@ dibangun dari sumber yang sama:
 - Tidak ada akun. Profil, bukti pelajaran, praktik, dan cek kondisi
   tersimpan di `localStorage` browser pengguna sendiri. Ekspor JSON
   dan hapus semua data tersedia di tab Bukti.
-- Guru AI berjalan lewat endpoint server `api/guru.js` (Vercel
-  Function). Pemilik memasang `GEMINI_API_KEY_1` dan penyimpanan
+- Guru AI berjalan lewat endpoint server `api/guru.js` dan suara AI
+  guru lewat `api/suara.js` (Vercel Function). Pemilik memasang
+  `GEMINI_API_KEY_1` dan penyimpanan
   pembatas bersama `UPSTASH_REDIS_REST_URL` +
   `UPSTASH_REDIS_REST_TOKEN` di Environment Variables Vercel; key dan
   token tidak pernah masuk kode, repo, atau browser. Endpoint

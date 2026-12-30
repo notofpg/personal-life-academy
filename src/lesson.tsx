@@ -782,6 +782,7 @@ export function LessonSession(props: {
       ? [
           {
             heading: "Untuk hidupmu sendiri",
+            personal: true,
             text: personalExample({
               profile: props.profile,
               plan: props.plan,
@@ -851,6 +852,7 @@ export function LessonSession(props: {
               teacher={meta.teacher}
               title={lesson.title}
               lines={stageLines}
+              personalLines={[Boolean(nameCall), Boolean(props.profile && props.plan), true, false]}
               color={meta.color}
               edge={meta.edge}
             />
@@ -1021,7 +1023,7 @@ export function LessonSession(props: {
                     Video {meta.teacher} (opsional, +±1 menit di luar janji sesi)
                   </summary>
                   <div className="mt-3">
-                    <TeacherStage teacher={meta.teacher} title={lesson.title} lines={stageLines} color={meta.color} edge={meta.edge} />
+                    <TeacherStage teacher={meta.teacher} title={lesson.title} lines={stageLines} personalLines={[Boolean(nameCall), Boolean(props.profile && props.plan), true, false]} color={meta.color} edge={meta.edge} />
                   </div>
                 </details>
                 {video && (

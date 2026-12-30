@@ -4,7 +4,9 @@
 // Di versi web ini tidak ada server: profil, bukti pelajaran, praktik, dan
 // cek kondisi tersimpan di localStorage browser pengguna sendiri — tidak
 // dikirim ke mana pun. Guru AI tidak tersedia di sini, jadi panggilan guru
-// sengaja gagal cepat dan aplikasi memakai penilaian lokal yang berlabel
+// memakai endpoint server api/guru.js + api/suara.js (suara AI Gemini
+// TTS untuk teks materi); bila env server belum terpasang, aplikasi
+// memakai penilaian lokal/suara perangkat yang berlabel
 // jujur ("penilaian lokal (Guru AI tidak terjangkau)"), bukan pura-pura AI.
 import type { Profile } from "./plan";
 import type { FocusState } from "./focus";
@@ -293,6 +295,47 @@ export const api = {
     context?: string;
   }): Promise<{ reply: string; source: "ai" | "batas" | "tidak-tersedia"; notice: string }> {
     return postGuru("companion", args);
+  },
+
+  async synthesizeSpeech(args: {
+    text: string;
+    teacher: "Saka" | "Bibo" | "Qori";
+  }): Promise<{
+    source: "ai" | "batas" | "tidak-tersedia";
+    notice: string;
+    audioUrl: string;
+    audioBase64: string;
+    mimeType: string;
+    cached: boolean;
+  }> {
+    const res = await fetch("/api/suara", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(args),
+    });
+    const data = (await res.json().catch(() => null)) as
+      | {
+          source?: "ai" | "batas" | "tidak-tersedia";
+          notice?: string;
+          audioUrl?: string;
+          audioBase64?: string;
+          mimeType?: string;
+          cached?: boolean;
+        }
+      | null;
+    if (!res.ok || !data) {
+      throw new Error(
+        data?.notice || "suara AI sedang tidak tersedia, jadi suara perangkat yang dipakai",
+      );
+    }
+    return {
+      source: data.source ?? "tidak-tersedia",
+      notice: data.notice ?? "",
+      audioUrl: data.audioUrl ?? "",
+      audioBase64: data.audioBase64 ?? "",
+      mimeType: data.mimeType ?? "",
+      cached: data.cached ?? false,
+    };
   },
 
   async exportData(_args: Record<string, never>) {

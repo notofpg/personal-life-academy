@@ -959,6 +959,7 @@ export function FocusCurriculum(props: {
             `Halo${profile.name ? `, ${profile.name}` : ""}, aku ${meta.teacher}. Ini jalur terberatmu, jadi ini yang kita dalami 4 minggu.`,
             `Kamu di Minggu ${weekNow}: ${weeks[weekNow - 1]?.title ?? ""}. Buka minggumu di bawah, kerjakan babnya satu per satu.`,
           ]}
+          personalLines={[Boolean(profile.name), false]}
         />
         {weeks.map((wk, i) => {
           const w = i + 1;
