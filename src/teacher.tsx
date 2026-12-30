@@ -56,8 +56,10 @@ function voiceScore(v: SpeechSynthesisVoice): number {
 export interface VoiceInfo {
   voice: SpeechSynthesisVoice | null;
   hasId: boolean;
-  /** Semua suara Indonesia di perangkat, terbaik dulu. */
+  /** Semua suara Indonesia di perangkat, terbaik dulu (Google paling akhir). */
   idVoices: SpeechSynthesisVoice[];
+  /** Semua suara yang terdeteksi di perangkat. */
+  totalVoices: number;
   /** Ada suara Indonesia non-Google yang bisa dipilih. */
   hasNonGoogleId: boolean;
   usingGoogle: boolean;
@@ -73,24 +75,25 @@ function readVoicePref(): string {
 
 function pickIndonesianVoice(): VoiceInfo {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return { voice: null, hasId: false, idVoices: [], hasNonGoogleId: false, usingGoogle: false };
+    return { voice: null, hasId: false, idVoices: [], totalVoices: 0, hasNonGoogleId: false, usingGoogle: false };
   }
   const voices = window.speechSynthesis.getVoices();
-  const idVoices = voices
-    .filter((v) => v.lang.toLowerCase().startsWith("id"))
-    .sort((a, b) => voiceScore(b) - voiceScore(a));
+  const byScore = (a: SpeechSynthesisVoice, b: SpeechSynthesisVoice) => voiceScore(b) - voiceScore(a);
+  const idVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("id")).sort(byScore);
+  const hasNonGoogleId = idVoices.some((v) => !isGoogleVoice(v));
   const pref = readVoicePref();
-  const chosen =
-    idVoices.find((v) => v.voiceURI === pref) ??
-    idVoices[0] ??
-    voices.find((v) => v.default) ??
-    voices[0] ??
-    null;
+  const saved = idVoices.find((v) => v.voiceURI === pref);
+  // Pilihan lama yang Google tidak dipertahankan bila sekarang ada suara
+  // Indonesia non-Google: Google hanya fallback paling terakhir.
+  const savedUsable = saved && !(isGoogleVoice(saved) && hasNonGoogleId) ? saved : undefined;
+  const nonGoogleAny = voices.filter((v) => !isGoogleVoice(v)).sort(byScore)[0];
+  const chosen = savedUsable ?? idVoices.find((v) => !isGoogleVoice(v)) ?? nonGoogleAny ?? idVoices[0] ?? voices[0] ?? null;
   return {
     voice: chosen,
     hasId: idVoices.length > 0,
     idVoices,
-    hasNonGoogleId: idVoices.some((v) => !isGoogleVoice(v)),
+    totalVoices: voices.length,
+    hasNonGoogleId,
     usingGoogle: chosen ? isGoogleVoice(chosen) : false,
   };
 }
@@ -167,7 +170,18 @@ function useSpeechPlayer(segments: SpeechSegment[], teacher = "Saka") {
     const update = () => setVoiceInfo(pickIndonesianVoice());
     update();
     window.speechSynthesis.addEventListener("voiceschanged", update);
-    return () => window.speechSynthesis.removeEventListener("voiceschanged", update);
+    // Sebagian HP Android mengembalikan daftar kosong dulu; coba lagi
+    // sebentar agar suara non-Google yang datang belakangan terdeteksi.
+    let tries = 0;
+    const poll = window.setInterval(() => {
+      tries += 1;
+      update();
+      if (window.speechSynthesis.getVoices().length > 0 || tries >= 8) window.clearInterval(poll);
+    }, 600);
+    return () => {
+      window.clearInterval(poll);
+      window.speechSynthesis.removeEventListener("voiceschanged", update);
+    };
   }, [supported]);
 
   const clearTimer = () => {
@@ -340,15 +354,15 @@ function voiceLabel(player: SpeechPlayer): string {
   if (!player.supported)
     return "Perangkat ini tidak menyediakan suara bacaan — takarir tetap berjalan dan materi bisa dibaca sendiri.";
   if (!info.hasId)
-    return "Suara Bahasa Indonesia tidak ditemukan di perangkat ini — suara bawaan dipakai, takarir tetap tampil penuh.";
+    return `Suara Bahasa Indonesia tidak terdeteksi di perangkat ini (${info.totalVoices} suara terdeteksi) — suara perangkat lain dipakai, takarir tetap tampil penuh. Ini suara bawaan perangkat, bukan suara AI.`;
   if (info.usingGoogle && !info.hasNonGoogleId)
-    return "Di perangkat ini hanya tersedia suara Google untuk Bahasa Indonesia, jadi itu yang dipakai sementara. Pasang suara Indonesia lain (mis. Microsoft/Samsung) di pengaturan Text-to-speech HP-mu, lalu pilih di sini — otomatis jadi bukan Google.";
+    return "HP ini hanya menyediakan suara Google untuk Bahasa Indonesia, jadi itu yang dipakai sebagai pilihan terakhir. Ini suara bawaan perangkat, bukan suara AI. Pasang mesin Text-to-speech lain di Pengaturan HP, lalu kembali ke sini — suara non-Google otomatis didahulukan.";
   if (info.usingGoogle)
-    return "Suara Google sedang terpilih. Ada suara Indonesia lain di perangkat ini — ganti di pilihan suara agar lebih manusiawi.";
-  return `Suara ${info.voice?.name ?? "Indonesia"} — bukan Google, dipilih yang paling natural di perangkatmu.`;
+    return "Suara Google sedang terpilih sebagai pilihan terakhir. Ada suara Indonesia lain di perangkat ini — ganti di pilihan suara di bawah.";
+  return `Suara ${info.voice?.name ?? "Indonesia"} — bukan Google, dipilih yang paling natural dari ${info.idVoices.length} suara Indonesia di perangkatmu. Ini suara bawaan perangkat, bukan suara AI.`;
 }
 
-/** Pilihan suara guru: daftar suara Indonesia terbaik dulu + contoh. */
+/** Pilihan suara guru: suara terdeteksi, terbaik dulu, + coba dengar. */
 function VoiceControls(props: { player: SpeechPlayer; teacher: string }) {
   const { player } = props;
   const info = player.voiceInfo;
@@ -357,9 +371,9 @@ function VoiceControls(props: { player: SpeechPlayer; teacher: string }) {
   }
   return (
     <div className="space-y-2">
-      <p className="text-xs font-bold text-[var(--dim)]">{voiceLabel(player)}</p>
-      {info.idVoices.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
+      <p className="text-xs font-bold leading-relaxed text-[var(--dim)]">{voiceLabel(player)}</p>
+      <div className="flex flex-wrap items-center gap-2">
+        {info.idVoices.length > 0 && (
           <label className="flex min-w-0 flex-1 items-center gap-2">
             <span className="shrink-0 text-xs font-extrabold text-[var(--dim)]">Suara {props.teacher}</span>
             <select
@@ -371,29 +385,20 @@ function VoiceControls(props: { player: SpeechPlayer; teacher: string }) {
               {info.idVoices.map((v) => (
                 <option key={v.voiceURI} value={v.voiceURI}>
                   {v.name}
-                  {isGoogleVoice(v) ? " (Google)" : ""}
+                  {isGoogleVoice(v) ? " (Google · pilihan terakhir)" : ""}
                 </option>
               ))}
             </select>
           </label>
-          <button
-            type="button"
-            onClick={player.previewVoice}
-            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-[var(--accent)] px-3.5 py-2 font-extrabold text-[var(--accent)]"
-          >
-            <Volume2 size={18} aria-hidden /> Coba suara
-          </button>
-        </div>
-      )}
-      {info.idVoices.length === 1 && (
+        )}
         <button
           type="button"
           onClick={player.previewVoice}
-          className="flex min-h-11 items-center gap-1.5 rounded-2xl border-2 border-[var(--accent)] px-3.5 py-2 font-extrabold text-[var(--accent)]"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-[var(--accent)] px-3.5 py-2 font-extrabold text-[var(--accent)]"
         >
-          <Volume2 size={18} aria-hidden /> Coba suara {props.teacher}
+          <Volume2 size={18} aria-hidden /> Coba dengar
         </button>
-      )}
+      </div>
     </div>
   );
 }
@@ -435,7 +440,7 @@ export function TeacherStage(props: {
         style={{ background: `linear-gradient(150deg, ${props.color}, ${props.edge})` }}
       >
         <p className="text-xs font-extrabold uppercase tracking-wide opacity-85">
-          Video {props.teacher} · guru pembuka sesi ini
+          {props.teacher} · gurumu
         </p>
         <div className="mt-3 flex items-center gap-4">
           <div className="relative shrink-0">
@@ -444,7 +449,7 @@ export function TeacherStage(props: {
               alt={`${props.teacher}, gurumu, sedang mengajar`}
               width={112}
               height={112}
-              className={`h-24 w-24 rounded-3xl border-4 border-white/70 object-cover shadow-lg ${
+              className={`h-20 w-20 rounded-3xl border-4 border-white/70 object-cover shadow-lg ${
                 player.playing ? "teacher-talk" : "avatar-bob"
               }`}
             />
@@ -540,11 +545,7 @@ export function TeacherStage(props: {
           )}
         </div>
       </div>
-      <div className="space-y-2 bg-[var(--surface)] px-5 py-3">
-        <p className="text-xs font-bold text-[var(--dim)]">
-          Video guru animasi di dalam aplikasi: {props.teacher} bergerak dan berbicara memakai suara
-          perangkatmu, bukan rekaman video orang asli.
-        </p>
+      <div className="bg-[var(--surface)] px-5 py-3">
         <VoiceControls player={player} teacher={props.teacher} />
       </div>
     </section>

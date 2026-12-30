@@ -805,9 +805,9 @@ export function LessonSession(props: {
         <ArrowLeft size={19} aria-hidden /> Kembali
       </button>
 
-      <div className="rounded-3xl p-4 text-white" style={{ background: meta.color }}>
+      <div className="rounded-3xl px-4 py-3 text-white" style={{ background: meta.color }}>
         <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">{meta.name}</p>
-        <h1 className="font-display mt-1 text-[22px] font-bold leading-tight">{lesson.title}</h1>
+        <h1 className="font-display mt-0.5 text-lg font-bold leading-tight">{lesson.title}</h1>
         <p className="mt-1 text-sm font-bold opacity-90">
           {props.review
             ? `Ulangan ${REVIEW_ESTIMATE.estimateLabel} dari ingatan`
@@ -818,7 +818,7 @@ export function LessonSession(props: {
 
       {!props.review && (
         <div
-          className="mt-4"
+          className="mt-3"
           aria-label={`Fase ${phaseOf(step) + 1} dari 4: ${PHASES[phaseOf(step)]?.name}. Langkah ${stepIdx + 1} dari ${stepOrder.length}: ${step === "saka" ? `Video ${meta.teacher}` : STEP_LABEL[step]}`}
         >
           <div className="flex items-baseline justify-between gap-3">
@@ -844,7 +844,7 @@ export function LessonSession(props: {
         </div>
       )}
 
-      <div className="mt-5 space-y-5">
+      <div className="mt-4 space-y-4">
         {step === "saka" && (
           <>
             <TeacherStage
@@ -922,10 +922,7 @@ export function LessonSession(props: {
 
         {step === "tujuan" && (
           <>
-            <TeacherBubble
-              teacher={meta.teacher}
-              text={`${props.stepInfo.teacherNote} Hari ini satu hal saja: ${lesson.goal}`}
-            />
+            <TeacherBubble teacher={meta.teacher} text={`Hari ini satu hal saja: ${lesson.goal}`} />
             {props.profile && props.plan && (
               <details className="rounded-3xl bg-[var(--surface-2)] px-5 py-3">
                 <summary className="font-display flex min-h-11 cursor-pointer items-center text-base font-bold">
@@ -950,7 +947,7 @@ export function LessonSession(props: {
               <h2 className="font-display text-lg font-bold">Sebelum kuajarkan, jawab dulu dengan bahasamu</h2>
               <p className="mt-1 font-semibold">{lesson.explain.prompt}</p>
               <p className="mt-1 text-sm font-bold text-[var(--dim)]">
-                Ini cek pengetahuan awal yang nyata: jawabanmu menentukan cara mengajarku — dari dasar penuh, dari contoh, atau langsung tantangan. Pilih cepat satu ketuk, atau tulis dengan bahasamu di bawah. Belum tahu juga jawaban yang jujur dan berguna.
+                Satu ketuk saja cukup — jawabanmu menentukan cara mengajarku. Belum tahu juga jawaban yang jujur.
               </p>
               <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Pengetahuan awalmu">
                 <Chip label="Aku belum tahu" active={preCheck === "belum"} onClick={() => { setPreCheck("belum"); setPreFeedback("Baik, jujur belum tahu — itu titik mulai terbaik. Kita mulai benar-benar dari dasar: istilah dulu, lalu konsepnya pelan-pelan."); }} />
@@ -963,7 +960,7 @@ export function LessonSession(props: {
                   aria-label="Jawaban awalmu sebelum diajarkan"
                   value={preText}
                   onChange={(e) => setPreText(e.target.value)}
-                  rows={3}
+                  rows={2}
                   maxLength={2000}
                   placeholder="Tulis sebisamu, tidak harus benar…"
                   className="w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 font-semibold"
@@ -1950,29 +1947,31 @@ export function LessonSession(props: {
 
      </div>
       {step !== "selesai" && step !== "ulangan-selesai" && step !== "tunda-selesai" && (
-        <div className="pb-safe -mx-4 flex shrink-0 gap-2.5 border-t-2 border-[var(--border)] bg-[var(--surface)] px-4 pt-3 sm:-mx-6 sm:px-6">
+        <div className="pb-safe -mx-4 flex shrink-0 gap-2.5 border-t-2 border-[var(--border)] bg-[var(--surface)] px-4 pt-2 sm:-mx-6 sm:px-6">
           <button
             type="button"
             onClick={() => {
               setAskOpen(true);
               window.setTimeout(() => askRef.current?.scrollIntoView({ block: "start", behavior: "auto" }), 80);
             }}
-            className="font-display flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-3 py-2.5 font-bold text-white"
+            className="font-display flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-3 py-2 font-bold text-white"
             style={{ background: meta.color }}
           >
             <MessageCircle size={20} aria-hidden /> Tanya {meta.teacher}
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (step !== "ajar") setReadReturn(step);
-              setAjarPage(0);
-              setStep("ajar");
-            }}
-            className="font-display flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] px-3 py-2.5 font-bold text-[var(--accent)]"
-          >
-            <Volume2 size={20} aria-hidden /> Mode baca
-          </button>
+          {step !== "ajar" && (
+            <button
+              type="button"
+              onClick={() => {
+                setReadReturn(step);
+                setAjarPage(0);
+                setStep("ajar");
+              }}
+              className="font-display flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] px-3 py-2 font-bold text-[var(--accent)]"
+            >
+              <Volume2 size={20} aria-hidden /> Dengarkan
+            </button>
+          )}
         </div>
       )}
 

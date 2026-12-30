@@ -1010,10 +1010,6 @@ function FoundationMap(props: {
         </div>
       </div>
 
-      <div className="mt-3">
-        <JourneyStages />
-      </div>
-
       <ol className="mt-3 space-y-1" aria-label="Urutan fondasi personalmu">
         {props.plan.order.map((pathId, i) => {
           const meta = pathMeta(pathId);
@@ -1116,14 +1112,6 @@ function Beranda(props: {
   const conditionChecked = Boolean(day.energy || day.mood || day.sleep || day.heavy);
   const focusPct = pathProgress(plan.focus, props.lessons);
 
-  const todayStr = jakartaToday();
-  const todayEntries = Object.values(props.lessons.lessons).filter((e) => e.updatedAt.slice(0, 10) === todayStr);
-  const todayDots = [
-    ["Kondisi", conditionChecked],
-    ["Belajar", todayEntries.some((e) => e.check !== "" || e.status !== "sedang")],
-    ["Praktik", todayEntries.some((e) => e.practice === "selesai")],
-    ["Refleksi", todayEntries.some((e) => e.reflection.trim() !== "")],
-  ] as const;
 
   return (
     <div className="space-y-4 pb-2">
@@ -1144,12 +1132,9 @@ function Beranda(props: {
 
       {/* Satu layar, satu kebiasaan, satu langkah, satu tombol. */}
       <section aria-label="Satu kebiasaan yang sedang kamu ubah" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
-        <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
-          Kebiasaan yang sedang kamu ubah
-        </p>
-        <p className="mt-2 font-semibold leading-snug text-[var(--dim)] line-through decoration-2">{habit.from}</p>
-        <p className="font-display mt-0.5 text-lg font-bold leading-snug" style={{ color: focus.color }}>
-          → {habit.to}
+        <p className="text-[13px] font-bold leading-snug text-[var(--dim)]">
+          <span className="line-through decoration-2">{habit.from}</span>{" "}
+          <span className="font-display text-[15px] font-bold" style={{ color: focus.color }}>→ {habit.to}</span>
         </p>
 
         <div className="my-3 border-t-2 border-[var(--border)]" aria-hidden />
@@ -1158,11 +1143,11 @@ function Beranda(props: {
           {review ? "Langkah hari ini · ulangan dari ingatan" : "Langkah hari ini"}
         </p>
         <h2 className="font-display mt-1 text-xl font-bold leading-tight">{target.title}</h2>
-        <ol className="mt-2 space-y-1 text-[13px] font-semibold leading-snug" aria-label="Tiga instruksi kecil">
-          <li>1. {review ? "Jawab dari ingatan, tanpa membuka materi." : `Pahami satu konsep bersama ${meta.teacher} (${stepInfo.estimateLabel}).`}</li>
-          <li>2. {review ? "Cek apakah rencana kemarin benar-benar terjadi." : "Lakukan praktik kecilnya, ada timer menemanimu."}</li>
-          <li>3. Refleksi jujur sebentar. Bolong pun bukan gagal.</li>
-        </ol>
+        <p className="mt-1.5 text-[13px] font-semibold leading-snug text-[var(--dim)]">
+          {review
+            ? "Jawab dari ingatan, cek rencana kemarin, refleksi sebentar."
+            : `Pahami bersama ${meta.teacher} (${stepInfo.estimateLabel}) → praktik kecil → refleksi. Bolong pun bukan gagal.`}
+        </p>
 
         <div className="mt-3">
           <div className="flex items-center justify-between gap-2">
@@ -1199,9 +1184,7 @@ function Beranda(props: {
             ))}
           </div>
           {!conditionChecked && (
-            <p className="mt-2 text-[13px] font-bold text-[var(--dim)]">
-              Pilih energimu dulu — ukuran langkah langsung menyesuaikan.
-            </p>
+            <p className="mt-2 text-[13px] font-bold text-[var(--dim)]">Pilih dulu — ukuran langkah menyesuaikan.</p>
           )}
         </div>
 
@@ -1225,9 +1208,6 @@ function Beranda(props: {
             {focusPct}% <span className="font-bold text-[var(--dim)]">bukti kebiasaan</span>
           </p>
         </div>
-        <p className="mt-2 text-center text-[12px] font-extrabold text-[var(--dim)]" aria-label="Progres hari ini">
-          {todayDots.map(([label, done]) => `${done ? "✓" : "·"} ${label}`).join("   ")}
-        </p>
       </section>
     </div>
   );
@@ -1283,13 +1263,13 @@ function HariIni(props: {
         </p>
       </header>
 
-      <TeacherBubble
-        teacher="Saka"
-        text="Pilih kondisimu sebentar — ukuran langkah dan praktik di bawah langsung menyesuaikan."
-      />
-
-      <section aria-label="Kondisi hari ini" className="space-y-4 rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
-        {chipRow("Energi hari ini", ENERGY, day.energy, (v) => props.updateDay({ energy: v as Day["energy"] }))}
+      <section aria-label="Kondisi hari ini" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
+        {chipRow("Energimu hari ini?", ENERGY, day.energy, (v) => props.updateDay({ energy: v as Day["energy"] }))}
+        <details className="mt-3">
+          <summary className="flex min-h-11 cursor-pointer items-center text-sm font-extrabold text-[var(--accent)]">
+            Kondisi lain (opsional): perasaan, tidur, hari berat
+          </summary>
+          <div className="mt-2 space-y-4">
         {chipRow("Perasaan hari ini", MOOD, day.mood, (v) => props.updateDay({ mood: v as Day["mood"] }))}
         {chipRow("Tidur semalam", SLEEP, day.sleep, (v) => props.updateDay({ sleep: v as Day["sleep"] }))}
         <label className="flex items-start gap-3">
@@ -1304,6 +1284,8 @@ function HariIni(props: {
             <span className="block text-sm font-semibold text-[var(--dim)]">Sesi dipotong jadi intinya saja, ±4–5 menit. Materi lengkap tetap bisa dibuka.</span>
           </span>
         </label>
+          </div>
+        </details>
       </section>
 
       {review && (
@@ -1596,7 +1578,7 @@ function Bukti(props: {
         <section aria-label="Belum ada bukti" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
           <h2 className="font-display text-lg font-bold">Belum ada bukti — titik mulai yang jujur</h2>
           <p className="mt-1 text-sm font-semibold leading-relaxed text-[var(--dim)]">
-            Bukti pertamamu muncul setelah satu sesi dan satu praktik kecil nyata. Tidak perlu sempurna.
+            Bukti pertamamu muncul setelah satu sesi dan satu praktik kecil nyata.
           </p>
           <div className="mt-4">
             <BigButton onClick={() => props.goTab("beranda")}>MULAI BELAJAR</BigButton>
