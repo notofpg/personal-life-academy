@@ -647,11 +647,14 @@ function deviceVoiceLabel(player: SpeechPlayer): string {
 
 function aiVoiceLabel(player: SpeechPlayer, teacher: string): string {
   if (player.loading) return `Menyiapkan suara AI ${teacher}…`;
-  if (player.aiActive)
-    return `Suara AI ${teacher} (Gemini) membacakan teks materi; rekaman disimpan di perangkat ini agar dengar ulang tidak memakai kuota. Baris personal tetap suara perangkat dan tidak dikirim ke mana pun.`;
-  if (player.aiNotice)
-    return `Suara AI belum bisa dipakai: ${player.aiNotice}. Yang bunyi sekarang suara perangkat sebagai cadangan.`;
-  return `Teks materi dibacakan suara AI ${teacher} (Gemini) dari server. Baris personal memakai suara perangkat dan tidak dikirim ke mana pun. Bila suara AI gagal atau kuota habis, suara perangkat otomatis jadi cadangan.`;
+  if (player.aiActive) return `Suara AI ${teacher} membacakan materi.`;
+  if (player.aiNotice) return `Suara AI belum bisa: ${player.aiNotice}. Cadangan suara perangkat yang bunyi.`;
+  return `Suara AI ${teacher} dicoba dulu; bila belum aktif, cadangan suara perangkat yang bunyi.`;
+}
+
+function aiVoiceDetail(player: SpeechPlayer, teacher: string): string {
+  const base = `Teks materi dibacakan suara AI ${teacher} (Gemini) dari server dan rekamannya disimpan di perangkat ini agar dengar ulang tidak memakai kuota. Baris personal (nama, kondisi, hambatanmu) selalu memakai suara perangkat dan tidak dikirim ke mana pun. Bila suara AI gagal atau kuota habis, suara perangkat otomatis jadi cadangan.`;
+  return `${base} ${deviceVoiceLabel(player)}`;
 }
 
 /** Status suara AI + pilihan suara perangkat cadangan + coba dengar. */
@@ -663,7 +666,14 @@ function VoiceControls(props: { player: SpeechPlayer; teacher: string }) {
       <p role="status" className="text-xs font-bold leading-relaxed text-[var(--dim)]">
         {aiVoiceLabel(player, props.teacher)}
       </p>
-      <p className="text-xs font-bold leading-relaxed text-[var(--dim)]">{deviceVoiceLabel(player)}</p>
+      <details>
+        <summary className="flex min-h-11 cursor-pointer items-center text-xs font-extrabold text-[var(--accent)]">
+          Tentang suara ini
+        </summary>
+        <p className="text-xs font-bold leading-relaxed text-[var(--dim)]">
+          {aiVoiceDetail(player, props.teacher)}
+        </p>
+      </details>
       <div className="flex flex-wrap items-center gap-2">
         {info.idVoices.length > 0 && (
           <label className="flex min-w-0 flex-1 items-center gap-2">
@@ -929,7 +939,7 @@ export function ReadAloud(props: {
               aria-checked={player.rate === r}
               aria-label={`Kecepatan bacaan ${r} kali`}
               onClick={() => player.changeRate(r)}
-              className={`min-h-11 rounded-full border-2 px-3 py-1.5 text-sm font-extrabold ${
+              className={`min-h-11 whitespace-nowrap rounded-full border-2 px-2.5 py-1.5 text-sm font-extrabold ${
                 player.rate === r
                   ? "border-[var(--accent)] bg-[var(--accent)] text-white"
                   : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
@@ -943,9 +953,7 @@ export function ReadAloud(props: {
       <p role="status" className="mt-2 text-sm font-extrabold text-[var(--dim)]">
         {player.finished
           ? "Materi selesai dibacakan. Sekarang buktikan di cek pemahaman."
-          : player.loading
-            ? `Menyiapkan suara ${props.teacher}…`
-            : player.idx >= 0
+          : player.idx >= 0
             ? `Bagian ${player.idx + 1} dari ${props.segments.length}${player.playing ? " — sedang dibaca" : player.paused ? " — dijeda" : ""}`
             : "Ketuk BACAKAN MATERI, atau ketuk satu bagian untuk mulai dari sana."}
       </p>

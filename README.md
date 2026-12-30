@@ -6,8 +6,10 @@ pendamping (Saka, Bibo, Qori), praktik nyata, refleksi, rencana
 jika–maka, ulangan berjeda, dan bukti perubahan berjenjang tanpa
 progres palsu (tanpa XP, tanpa streak yang menghukum).
 
-**Versi 1.9.0** (label versi juga tampil di tab Bukti dalam aplikasi).
+**Versi 1.9.1** (label versi juga tampil di tab Bukti dalam aplikasi).
 Live di https://personal-life-academy.vercel.app
+
+Versi 1.9.1: tombol MULAI SEKARANG tidak lagi terlihat mati (warna jalur tidur indigo, energi opsional), status suara satu baris jujur (detail di lipatan), tombol lanjut menyebut tujuan berikutnya.
 
 Versi 1.9.0: suara guru AI (Gemini TTS) lewat endpoint server
 `api/suara.js` membacakan teks materi (Saka/Bibo/Qori bersuara

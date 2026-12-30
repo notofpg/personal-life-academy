@@ -857,11 +857,8 @@ export function LessonSession(props: {
               edge={meta.edge}
             />
             <BigButton color={meta.color} edge={meta.edge} onClick={() => setStep("tujuan")}>
-              LANJUT
+              LANJUT: TUJUAN HARI INI
             </BigButton>
-            <GhostButton onClick={() => setStep("tujuan")}>
-              Lewati video {meta.teacher}, langsung tujuan
-            </GhostButton>
           </>
         )}
 

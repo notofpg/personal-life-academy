@@ -27,8 +27,8 @@ export const PATHS: Path[] = [
     id: "tidur",
     name: "Tidur & Disiplin",
     short: "Geser jam tidur pelan-pelan, bangun lebih segar",
-    color: "#334155",
-    edge: "#0f172a",
+    color: "#4f46e5",
+    edge: "#312e81",
     stages: [
       {
         title: "Kenapa begadang susah berhenti",

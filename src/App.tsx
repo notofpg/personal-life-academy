@@ -1133,8 +1133,8 @@ function Beranda(props: {
       {/* Satu layar, satu kebiasaan, satu langkah, satu tombol. */}
       <section aria-label="Satu kebiasaan yang sedang kamu ubah" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
         <p className="text-[13px] font-bold leading-snug text-[var(--dim)]">
-          <span className="line-through decoration-2">{habit.from}</span>{" "}
-          <span className="font-display text-[15px] font-bold" style={{ color: focus.color }}>→ {habit.to}</span>
+          <span className="line-through decoration-2">{habit.from}</span>
+          <span className="font-display block text-[15px] font-bold" style={{ color: focus.color }}>↓ {habit.to}</span>
         </p>
 
         <div className="my-3 border-t-2 border-[var(--border)]" aria-hidden />
@@ -1184,7 +1184,9 @@ function Beranda(props: {
             ))}
           </div>
           {!conditionChecked && (
-            <p className="mt-2 text-[13px] font-bold text-[var(--dim)]">Pilih dulu — ukuran langkah menyesuaikan.</p>
+            <p className="mt-2 text-[13px] font-bold text-[var(--dim)]">
+              Boleh langsung MULAI. Pilih energi hanya kalau mau ukuran langkahnya menyesuaikan.
+            </p>
           )}
         </div>
 
@@ -1195,7 +1197,7 @@ function Beranda(props: {
             onClick={() => (review ? props.openLesson(review.id, true) : props.openLesson(next.id))}
           >
             <span className="inline-flex items-center gap-2">
-              <Play size={22} aria-hidden /> {review ? "MULAI ULANGAN" : "MULAI"}
+              <Play size={22} aria-hidden /> {review ? "MULAI ULANGAN" : "MULAI SEKARANG"}
             </span>
           </BigButton>
         </div>
@@ -1757,7 +1759,7 @@ function Bukti(props: {
         </p>
       </div>
       <p className="px-1 pb-2 text-center text-xs font-bold text-[var(--dim)]">
-        Personal Life Academy · versi 1.9.0
+        Personal Life Academy · versi 1.9.1
       </p>
     </div>
   );

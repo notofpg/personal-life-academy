@@ -25,8 +25,8 @@ export const PATH_META: PathMeta[] = [
     short: "Geser jam tidur pelan-pelan, bangun lebih segar",
     faculty: "Kesehatan & Psikologi",
     teacher: "Saka",
-    color: "#334155",
-    edge: "#0f172a",
+    color: "#4f46e5",
+    edge: "#312e81",
   },
   {
     id: "kendali",
