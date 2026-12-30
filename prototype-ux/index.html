@@ -1,0 +1,65 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PLA Prototype UX</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f6efe6;color:#3b2416;font-size:17px;line-height:1.55}
+main{max-width:720px;margin:auto;padding:20px 18px 110px}h1{font-size:30px;line-height:1.2;margin:8px 0}h2{font-size:22px}
+.card{background:#fffaf3;border:1px solid #e5d5c3;border-radius:20px;padding:18px;margin:14px 0}
+button{min-height:52px;border:0;border-radius:16px;padding:13px 18px;font-size:17px;background:#b6532f;color:white;width:100%;cursor:pointer}
+button.alt{background:#efe2d2;color:#3b2416}button.choice{text-align:left;margin:8px 0;background:white;border:2px solid #e5d5c3;color:#3b2416}
+button.choice.sel{border-color:#b6532f;background:#fbe9dd}.muted{color:#7a5c48}.small{font-size:15px}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fffaf3;border-top:1px solid #e5d5c3;display:flex;justify-content:center;gap:6px;padding:10px}
+nav button{width:auto;min-width:92px;background:transparent;color:#3b2416}nav button.on{background:#efe2d2;font-weight:700}
+input,textarea{width:100%;font-size:17px;padding:14px;border:2px solid #e5d5c3;border-radius:14px;background:white}
+.step{color:#b6532f;font-weight:700}.hidden{display:none}.row{display:flex;gap:10px}.row button{flex:1}
+@media(min-width:700px){main{padding-top:36px}h1{font-size:38px}}
+</style></head><body><main id="app"></main>
+<nav><button data-s="home" class="on">Hari Ini</button><button data-s="lessons">Perjalanan</button><button data-s="evidence">Bukti</button><button data-s="guru">Tanya Guru</button></nav>
+<script>
+const app=document.getElementById('app');let sel=null;
+const screens={
+home:`<p class="step">Selamat malam</p><h1>Satu langkah kecil untuk malam ini.</h1>
+<div class="card"><p class="muted">Kondisimu hari ini</p><div class="row"><button class="alt" onclick="cond(this)">Biasa</button><button class="alt" onclick="cond(this)">Lelah</button><button class="alt" onclick="cond(this)">Berat</button></div>
+<p id="cond" class="small muted">Pilih kondisi, ukuran langkah menyesuaikan.</p></div>
+<div class="card"><p class="step">Fokus: Tidur & Disiplin</p><h2>Kenapa begadang terasa sulit dihentikan?</h2>
+<p>±8 menit belajar, lalu praktik kecil sebelum tidur. Karena tidurmu akhir-akhir ini mulai terlalu malam.</p>
+<button onclick="go('material')">Mulai belajar</button></div>
+<p class="muted small">Praktik nyata malam ini: letakkan HP jauh dari kasur 15 menit sebelum target tidur.</p>`,
+lessons:`<p class="step">Perjalanan</p><h1>Jalur Tidur & Disiplin</h1><p class="muted">Satu jalur dalam dulu, bukan semua fakultas sekaligus.</p>
+${[['1','Kenapa begadang sulit dihentikan','Sedang dipelajari'],['2','Membuat jam berhenti layar','Berikutnya'],['3','Rutinitas 15 menit sebelum tidur','Terkunci sampai bab 2 selesai'],['4','Bangun tanpa snooze berlebihan','Terkunci']].map(x=>`<div class="card"><p class="step">Bab ${x[0]}</p><h2>${x[1]}</h2><p class="muted">${x[2]}</p>${x[0]==1?`<button onclick="go('material')">Lanjutkan</button>`:''}</div>`).join('')}`,
+material:`<p class="step">Bab 1 · Tujuan</p><h1>Kenapa begadang sulit dihentikan?</h1>
+<p>Setelah ini kamu bisa menjelaskan kenapa “sebentar lagi” terus berulang, dan memilih satu penghalang kecil.</p>
+<div class="card"><h2>Konsep inti</h2><p>Saat lelah, otak memilih hadiah cepat. Video berikutnya terasa ringan, sedangkan manfaat tidur terasa jauh. Ini bukan soal kurang niat saja; lingkunganmu membuat pilihan begadang paling mudah.</p>
+<p><b>Contoh nyata:</b> HP di kasur, lampu menyala, tidak ada jam berhenti. Tiga hal itu mendorongmu lanjut.</p></div>
+<div class="card"><h2>Latihan terbimbing</h2><p>Penghalang kecil mana yang paling masuk akal malam ini?</p>
+<button class="choice" onclick="pick(this)">Menjanjikan diri tidak akan begadang lagi selamanya</button>
+<button class="choice" onclick="pick(this)">Mengisi daya HP di luar jangkauan kasur</button>
+<button class="choice" onclick="pick(this)">Menonton sampai benar-benar mengantuk</button>
+<p id="fb" class="muted"></p><button onclick="check()">Periksa</button></div>
+<button class="alt" onclick="go('practice')">Lanjut ke latihan mandiri</button>`,
+practice:`<p class="step">Latihan & evaluasi</p><h1>Terapkan malam ini</h1>
+<div class="card"><h2>Rencana jika–maka</h2><p>Jika jam berhenti layar tiba, maka saya akan…</p>
+<textarea id="plan" rows="3" placeholder="Contoh: meletakkan HP di meja dan mencuci muka"></textarea>
+<p class="small muted">Tulis tindakan yang benar-benar bisa dilakukan, bukan janji besar.</p>
+<button onclick="savePlan()">Simpan rencana</button><p id="saved" class="muted"></p></div>
+<div class="card"><h2>Jelaskan dengan katamu</h2><p>Kenapa penghalang kecil lebih membantu daripada niat saja?</p>
+<textarea rows="3" placeholder="Tulis 1–2 kalimat"></textarea>
+<button class="alt" onclick="go('guru')">Minta Saka memeriksa</button></div>
+<button onclick="go('evidence')">Lihat bukti & rangkuman</button>`,
+evidence:`<p class="step">Bukti</p><h1>Perubahan yang terlihat</h1>
+<div class="card"><h2>Bab 1</h2><p>✓ Pernah diajarkan<br>✓ Bisa dengan bantuan<br>○ Bisa mandiri — diuji lagi besok<br>○ Diterapkan — menunggu praktik malam ini</p>
+<p class="muted small">Selesai membaca tidak dihitung mahir. Bukti naik dari jawaban mandiri, ingatan setelah jeda, dan praktik nyata.</p></div>
+<div class="card"><h2>Rangkuman</h2><p>Begadang sulit dihentikan karena hadiah cepat terasa dekat saat lelah. Penghalang kecil mengubah pilihan termudah.</p>
+<button onclick="go('lessons')">Langkah berikutnya: Bab 2</button></div>`,
+guru:`<p class="step">Tanya Guru · Saka</p><h1>Apa yang mengganjal?</h1>
+<div class="card"><p><b>Saka:</b> Ceritakan bagian yang belum jelas. Aku beri petunjuk bertahap, bukan langsung jawaban.</p>
+<p class="small muted">Prototype: jawaban lokal contoh, bukan Guru AI produksi.</p></div>
+<textarea id="q" rows="3" placeholder="Tulis pertanyaanmu"></textarea><p></p>
+<button onclick="ask()">Kirim ke Saka</button><div id="ans"></div>`};
+function go(s){app.innerHTML=screens[s];document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));scrollTo(0,0)}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.s));
+function cond(b){document.getElementById('cond').textContent=b.textContent==='Berat'?'Mode hari berat: 5 langkah inti, ±4–5 menit.':b.textContent==='Lelah'?'Langkah dikecilkan, praktik tetap ada.':'Sesi normal ±8 menit.'}
+function pick(b){sel=b;document.querySelectorAll('.choice').forEach(x=>x.classList.remove('sel'));b.classList.add('sel')}
+function check(){document.getElementById('fb').textContent=!sel?'Pilih satu dulu.':sel.textContent.includes('Mengisi')?'Tepat. Itu mengubah pilihan termudah, bukan mengandalkan niat.':'Belum tepat. Pikirkan mana yang membuat HP lebih sulit dijangkau.'}
+function savePlan(){const v=document.getElementById('plan').value.trim();document.getElementById('saved').textContent=v?'Tersimpan di prototype ini. Besok ditanya hasilnya, tanpa hukuman bila gagal.':'Tulis rencana kecil dulu.'}
+function ask(){const v=document.getElementById('q').value.trim();document.getElementById('ans').innerHTML=`<div class="card"><p><b>Saka:</b> ${v?'Pertanyaan bagus. Menurutmu, bagian mana yang paling membuatmu lanjut begadang: HP dekat, belum mengantuk, atau takut ketinggalan?':'Tulis dulu pertanyaanmu, sekecil apa pun.'}</p></div>`}
+go('home');
+</script></body></html>
