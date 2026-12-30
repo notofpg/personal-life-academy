@@ -435,6 +435,75 @@ function MultiBlock(props: {
   );
 }
 
+/** Timer praktik: menemani langkah kecil. Terdistraksi bukan gagal —
+ *  timer berhenti, napas sebentar, lalu lanjut atau kecilkan jadi 2 menit. */
+function PracticeTimer(props: { heavy: boolean; color: string; edge: string }) {
+  const [total, setTotal] = useState(props.heavy ? 120 : 300);
+  const [left, setLeft] = useState(props.heavy ? 120 : 300);
+  const [running, setRunning] = useState(false);
+  const [distracted, setDistracted] = useState(0);
+  const [started, setStarted] = useState(false);
+  const done = left <= 0;
+  useEffect(() => {
+    if (!running || done) return;
+    const id = setInterval(() => setLeft((v) => Math.max(0, v - 1)), 1000);
+    return () => clearInterval(id);
+  }, [running, done]);
+  useEffect(() => {
+    if (done && running) {
+      setRunning(false);
+      try { navigator.vibrate?.(200); } catch { /* perangkat tanpa getar */ }
+    }
+  }, [done, running]);
+  const mm = String(Math.floor(left / 60)).padStart(2, "0");
+  const ss = String(left % 60).padStart(2, "0");
+  const pick = (mins: number) => { setTotal(mins * 60); setLeft(mins * 60); setRunning(false); setStarted(false); };
+  return (
+    <section aria-label="Timer praktik" className="rounded-3xl bg-[var(--surface)] p-5 text-center shadow-sm">
+      <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
+        {done ? "Waktu selesai" : running ? "Sedang jalan — fokus ke langkah kecilmu" : "Timer menemani praktikmu"}
+      </p>
+      <p className="font-display mt-1 text-5xl font-bold tabular-nums" role="timer" aria-label={`Sisa waktu ${mm} menit ${ss} detik`}>
+        {mm}:{ss}
+      </p>
+      <div className="mx-auto mt-3 h-2.5 max-w-xs overflow-hidden rounded-full bg-[var(--surface-2)]" aria-hidden>
+        <div className="h-full rounded-full transition-all" style={{ background: props.color, width: `${total ? ((total - left) / total) * 100 : 0}%` }} />
+      </div>
+      {!running && !done && !started && (
+        <div className="mt-3 flex justify-center gap-2" role="radiogroup" aria-label="Durasi timer">
+          {[2, 5, 10].map((m) => (
+            <Chip key={m} label={`${m} menit`} active={total === m * 60} onClick={() => pick(m)} />
+          ))}
+        </div>
+      )}
+      {distracted > 0 && !done && (
+        <p role="status" className="mx-auto mt-3 max-w-sm rounded-2xl bg-[var(--surface-2)] px-4 py-3 text-sm font-bold leading-relaxed">
+          Tidak apa-apa, terdistraksi itu bukan gagal. Tarik napas, kembali ke langkah terkecilmu. Lanjut saat siap.
+        </p>
+      )}
+      {done ? (
+        <p role="status" className="mx-auto mt-3 max-w-sm text-sm font-bold leading-relaxed text-[var(--dim)]">
+          Kerja bagus. Sekarang laporkan jujur di bawah, lalu refleksi sebentar.
+        </p>
+      ) : (
+        <div className="mt-4 space-y-2.5">
+          <BigButton color={props.color} edge={props.edge} onClick={() => { setStarted(true); setRunning(!running); }}>
+            {running ? "JEDA SEBENTAR" : started ? "LANJUT LAGI" : "MULAI TIMER"}
+          </BigButton>
+          {running && (
+            <GhostButton onClick={() => { setRunning(false); setDistracted((d) => d + 1); }}>
+              Saya terdistraksi
+            </GhostButton>
+          )}
+          {!running && started && (
+            <GhostButton onClick={() => pick(2)}>Kecilkan jadi 2 menit saja</GhostButton>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 export function LessonSession(props: {
   lesson: Lesson;
   heavy: boolean;
@@ -1397,6 +1466,7 @@ export function LessonSession(props: {
               <p className="mt-2 text-sm font-bold opacity-90">{props.stepInfo.windowLabel}</p>
               <p className="mt-1 text-sm font-bold opacity-90">{props.stepInfo.practiceNote}</p>
             </section>
+            <PracticeTimer heavy={props.heavy} color={meta.color} edge={meta.edge} />
             <section aria-label="Rencana jika maka" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
               <h2 className="font-display text-lg font-bold">Rencana jika–makamu</h2>
               <p className="mt-1 text-sm font-bold text-[var(--dim)]">
@@ -1709,7 +1779,9 @@ export function LessonSession(props: {
               text={
                 prog.status === "dilewati"
                   ? "Pelajaran ini dilewati, tercatat jujur tanpa bukti. Ulangan tetap dijadwalkan besok dari versi terkecil — tidak ada hukuman di sini."
-                  : prog.status === "perlu-diulang"
+                  : prog.practice === "belum" || prog.practice === "dilewati"
+                    ? "Hari ini bolong praktiknya — itu bukan gagal, dan tidak ada label gagal di sini. Besok coba lagi versi 5 menit yang terkecil, atau ulangi sekarang bila masih sanggup."
+                    : prog.status === "perlu-diulang"
                     ? "Sesi selesai, tapi buktinya belum cukup: pelajaran ditandai perlu diulang. Itu wajar dan jujur — ulangan besok menunjukkan bagian mana yang menguat."
                     : "Sesi selesai. Tingkat buktimu di bawah ini dihitung dari cek, penjelasan, dan praktik — bukan dari klik selesai. Naik ke “ingat” dan “menerapkan” hanya lewat ulangan berjeda dan praktik nyata."
               }
@@ -1755,6 +1827,11 @@ export function LessonSession(props: {
             {mode !== "lengkap" && lesson.path === "komunikasi" && prog.status !== "dilewati" && (
               <GhostButton onClick={() => setStep("simulasi")}>
                 Latihan opsional: simulasi percakapan (+±2–3 menit)
+              </GhostButton>
+            )}
+            {(prog.practice === "belum" || prog.practice === "dilewati") && (
+              <GhostButton onClick={() => setStep("praktik")}>
+                Coba lagi 5 menit sekarang
               </GhostButton>
             )}
             <GhostButton onClick={props.onClose}>Kembali ke Beranda</GhostButton>

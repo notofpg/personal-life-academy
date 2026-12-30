@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, lazy, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -399,6 +399,7 @@ export function App() {
               setShowModule(true);
               document.querySelector("main")?.scrollTo({ top: 0 });
             }}
+            goTab={goTab}
           />
         )}
         {state.data && !needsOnboarding && profile && plan && !session && !showModule && tab === "bukti" && (
@@ -508,7 +509,7 @@ function Onboarding(props: {
   const [habitPrivate, setHabitPrivate] = useState(init?.habitPrivate ?? false);
   const [error, setError] = useState("");
 
-  const totalSteps = 7;
+  const totalSteps = 11;
   const draft: Profile | null =
     hardest && energyBase && ability && obstacle
       ? {
@@ -533,9 +534,9 @@ function Onboarding(props: {
   const next = () => {
     setError("");
     if (step === 1 && !hardest) return setError("Pilih dulu masalah yang paling berat ya.");
-    if (step === 3 && !energyBase) return setError("Pilih kondisi energimu biasanya.");
-    if (step === 4 && !ability) return setError("Pilih kemampuan awalmu di fokus itu.");
-    if (step === 5 && !obstacle) return setError("Pilih hambatan utamamu.");
+    if (step === 4 && !energyBase) return setError("Pilih kondisi energimu biasanya.");
+    if (step === 5 && !ability) return setError("Pilih kemampuan awalmu di fokus itu.");
+    if (step === 7 && !obstacle) return setError("Pilih hambatan utamamu.");
     setStep(Math.min(step + 1, totalSteps - 1));
     scrollRef.current?.scrollTo({ top: 0 });
   };
@@ -548,10 +549,14 @@ function Onboarding(props: {
   const stepTitle = [
     "Halo, selamat datang",
     "Apa yang paling berat?",
+    "Ada masalah lain juga?",
     "Jam tidurmu bagaimana?",
     "Energimu biasanya?",
     "Kemampuan awalmu?",
+    "Berapa menit sehari?",
     "Hambatan utamamu?",
+    "Ceritakan hambatanmu",
+    "Tujuan 30 hari ke depan",
     "Rencana personalmu",
   ][step];
 
@@ -622,11 +627,14 @@ function Onboarding(props: {
                 </button>
               ))}
             </div>
-            <details className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
-              <summary className="font-display cursor-pointer text-base font-bold">
-                Ada masalah lain juga? Boleh pilih banyak (opsional)
-              </summary>
-              <p className="mb-2 mt-3 text-sm font-bold text-[var(--dim)]">
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble teacher="Saka" text="Selain yang paling berat, ada masalah lain? Boleh pilih banyak, boleh juga langsung lanjut." />
+            <p className="text-sm font-bold text-[var(--dim)]">
                 Boleh pilih banyak sekaligus (maksimal 3), boleh juga dilewati. Terpilih: {also.length} dari 3.
               </p>
               <div className="flex flex-wrap gap-2">
@@ -653,11 +661,10 @@ function Onboarding(props: {
                 </span>
               </span>
             </label>
-            </details>
           </>
         )}
 
-        {step === 2 && (
+        {step === 3 && (
           <>
             <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
             <TeacherBubble teacher="Saka" text="Jam berapa kamu biasanya rebahan dan bangun? Dari sini kuhitung target tidur malam ini — digeser pelan, bukan dipaksa." />
@@ -678,7 +685,7 @@ function Onboarding(props: {
           </>
         )}
 
-        {step === 3 && (
+        {step === 4 && (
           <>
             <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
             <TeacherBubble teacher="Saka" text="Energi badanmu biasanya bagaimana? Ini menentukan seberapa kecil langkah harianmu kubuat." />
@@ -706,7 +713,7 @@ function Onboarding(props: {
           </>
         )}
 
-        {step === 4 && (
+        {step === 5 && (
           <>
             <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
             <TeacherBubble
@@ -734,6 +741,13 @@ function Onboarding(props: {
                 </button>
               ))}
             </div>
+          </>
+        )}
+
+        {step === 6 && (
+          <>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble teacher="Saka" text="Berapa menit yang sanggup kamu beri tiap hari? Jujur saja — yang kecil tapi jalan mengalahkan yang besar tapi hanya niat." />
             <div>
               <p className="font-display mb-2 text-base font-bold">Waktu yang sanggup kamu beri tiap hari?</p>
               <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Menit per hari">
@@ -746,15 +760,22 @@ function Onboarding(props: {
           </>
         )}
 
-        {step === 5 && (
+        {step === 7 && (
           <>
             <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
-            <TeacherBubble teacher="Saka" text="Apa hambatan utamamu selama ini? Pilih satu yang paling utama — dari sini kubuat rencana jika–maka pertamamu, dan aku akan mengingatnya tiap sesi. Hambatan lain bisa kamu ceritakan di kotak bawah." />
+            <TeacherBubble teacher="Saka" text="Apa hambatan utamamu selama ini? Pilih satu yang paling utama — dari sini kubuat rencana jika–maka pertamamu, dan aku akan mengingatnya tiap sesi. Cerita lengkapnya di layar berikutnya." />
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Hambatan utama">
               {(Object.keys(OBSTACLE_LABEL) as Profile["obstacle"][]).map((k) => (
                 <Chip key={k} label={OBSTACLE_LABEL[k]} active={obstacle === k} onClick={() => setObstacle(k)} />
               ))}
             </div>
+          </>
+        )}
+
+        {step === 8 && (
+          <>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble teacher="Saka" text="Ceritakan hambatanmu dengan kata-katamu sendiri, boleh singkat, boleh dikosongkan. Aku mengingatnya tiap sesi." />
             <label className="block">
               <span className="font-display text-base font-bold">Ceritakan hambatanmu (boleh singkat)</span>
               <textarea
@@ -766,6 +787,13 @@ function Onboarding(props: {
                 className="mt-2 w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 font-semibold"
               />
             </label>
+          </>
+        )}
+
+        {step === 9 && (
+          <>
+            <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
+            <TeacherBubble teacher="Saka" text="Satu tujuan kecil untuk 30 hari ke depan. Bukan janji besar — arah saja." />
             <label className="block">
               <span className="font-display text-base font-bold">Tujuan 30 hari ke depan</span>
               <input
@@ -779,7 +807,7 @@ function Onboarding(props: {
           </>
         )}
 
-        {step === 6 && draft && plan && (
+        {step === 10 && draft && plan && (
           <>
             <h1 className="font-display text-2xl font-bold leading-tight">{stepTitle}</h1>
             <TeacherBubble
@@ -980,13 +1008,6 @@ function FoundationMap(props: {
           <h2 className="font-display text-lg font-bold leading-tight">Perjalananmu · 0 → 100</h2>
           <p className="text-sm font-semibold text-[var(--dim)]">Persen naik hanya dari bukti nyata.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => props.goTab("jalur")}
-          className="flex min-h-11 shrink-0 items-center gap-1 px-1 text-sm font-extrabold text-[var(--accent)]"
-        >
-          Akademi <ArrowRight size={16} aria-hidden />
-        </button>
       </div>
 
       <div className="mt-3">
@@ -1069,36 +1090,6 @@ const HABIT: Record<PathId, { from: string; to: string }> = {
   karier: { from: "Kerja tanpa arah naik", to: "Satu keterampilan dibangun bertahap" },
 };
 
-/** Satu baris alur hari ini yang ringkas: nomor/centang, judul, satu baris isi. */
-function FlowRow(props: {
-  num: number;
-  title: string;
-  done?: boolean;
-  active?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <li className="flex gap-3 py-3 first:pt-1 last:pb-1">
-      <span
-        aria-hidden
-        className={`font-display flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-          props.done
-            ? "bg-[var(--green)] text-white"
-            : props.active
-              ? "bg-[var(--accent)] text-white"
-              : "bg-[var(--surface-2)] text-[var(--dim)]"
-        }`}
-      >
-        {props.done ? <Check size={16} aria-hidden /> : props.num}
-      </span>
-      <div className="min-w-0 flex-1 pt-0.5">
-        <p className="font-display text-[15px] font-bold leading-tight">{props.title}</p>
-        {props.children}
-      </div>
-    </li>
-  );
-}
-
 function Beranda(props: {
   greeting: string;
   dateLabel: string;
@@ -1125,40 +1116,14 @@ function Beranda(props: {
   const conditionChecked = Boolean(day.energy || day.mood || day.sleep || day.heavy);
   const focusPct = pathProgress(plan.focus, props.lessons);
 
-  const energyChips = (
-    <>
-      <div className="mt-2 grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Energi hari ini">
-        {ENERGY.map(([v, label]) => (
-          <button
-            key={v}
-            type="button"
-            role="radio"
-            aria-checked={day.energy === v}
-            onClick={() => props.updateDay({ energy: v as Day["energy"] })}
-            className={`min-h-11 whitespace-nowrap rounded-full border-2 px-1 py-2 text-[13px] font-extrabold ${
-              day.energy === v
-                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                : "border-[var(--border)] bg-[var(--surface)]"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <button
-        type="button"
-        aria-pressed={day.heavy}
-        onClick={() => props.updateDay({ heavy: !day.heavy })}
-        className={`mt-2 min-h-11 rounded-full border-2 px-4 py-2 text-sm font-extrabold ${
-          day.heavy
-            ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-            : "border-[var(--border)] bg-[var(--surface)]"
-        }`}
-      >
-        {day.heavy ? "✓ " : ""}Hari ini berat — kecilkan langkahku
-      </button>
-    </>
-  );
+  const todayStr = jakartaToday();
+  const todayEntries = Object.values(props.lessons.lessons).filter((e) => e.updatedAt.slice(0, 10) === todayStr);
+  const todayDots = [
+    ["Kondisi", conditionChecked],
+    ["Belajar", todayEntries.some((e) => e.check !== "" || e.status !== "sedang")],
+    ["Praktik", todayEntries.some((e) => e.practice === "selesai")],
+    ["Refleksi", todayEntries.some((e) => e.reflection.trim() !== "")],
+  ] as const;
 
   return (
     <div className="space-y-4 pb-2">
@@ -1166,114 +1131,104 @@ function Beranda(props: {
         <img
           src={heroAcademy}
           alt="Qori, Bibo, dan Saka, gurumu di akademi"
-          className="h-12 w-12 shrink-0 rounded-2xl object-cover object-[center_62%]"
+          className="h-10 w-10 shrink-0 rounded-2xl object-cover object-[center_62%]"
         />
         <div className="min-w-0">
           <h1 className="font-display text-xl font-bold leading-tight">
             {props.greeting}
             {profile.name ? `, ${profile.name}` : ""}
           </h1>
-          <p className="text-sm font-bold text-[var(--dim)]">
-            {props.dateLabel} · fokus {focus.name}
-          </p>
+          <p className="text-sm font-bold text-[var(--dim)]">Pelan saja. Satu langkah hari ini cukup.</p>
         </div>
       </header>
 
-      {/* Satu kebiasaan, satu langkah hari ini, satu tombol. */}
-      <section aria-label="Satu kebiasaan yang sedang kamu ubah" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+      {/* Satu layar, satu kebiasaan, satu langkah, satu tombol. */}
+      <section aria-label="Satu kebiasaan yang sedang kamu ubah" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
         <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
-          Satu kebiasaan yang sedang kamu ubah
+          Kebiasaan yang sedang kamu ubah
         </p>
         <p className="mt-2 font-semibold leading-snug text-[var(--dim)] line-through decoration-2">{habit.from}</p>
-        <p className="font-display mt-0.5 text-xl font-bold leading-snug" style={{ color: focus.color }}>
+        <p className="font-display mt-0.5 text-lg font-bold leading-snug" style={{ color: focus.color }}>
           → {habit.to}
         </p>
-        <div className="mt-3 flex items-center gap-3">
-          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-2)]" aria-hidden>
-            <div className="h-full rounded-full transition-all" style={{ background: focus.color, width: `${focusPct}%` }} />
-          </div>
-          <p className="shrink-0 text-sm font-extrabold">
-            {focusPct}% <span className="font-bold text-[var(--dim)]">· {stageOf(focusPct).toLowerCase()}</span>
-          </p>
-        </div>
-        <p className="mt-1.5 text-[13px] font-semibold text-[var(--dim)]">
-          Naik hanya dari bukti nyata. Terlewat sehari bukan hukuman — besok mulai lagi dari yang terkecil.
-        </p>
 
-        <div className="my-4 border-t-2 border-[var(--border)]" aria-hidden />
+        <div className="my-3 border-t-2 border-[var(--border)]" aria-hidden />
 
         <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
           {review ? "Langkah hari ini · ulangan dari ingatan" : "Langkah hari ini"}
         </p>
-        <h2 className="font-display mt-1 text-[22px] font-bold leading-tight">{target.title}</h2>
-        <p className="mt-1 text-sm font-bold text-[var(--dim)]">
-          {review
-            ? "±3–4 menit · jawab dari ingatan, tanpa membuka materi"
-            : `${stepInfo.estimateLabel} · ${stepInfo.stepCount} langkah · bersama ${meta.teacher}`}
-        </p>
-        <div className="mt-4">
+        <h2 className="font-display mt-1 text-xl font-bold leading-tight">{target.title}</h2>
+        <ol className="mt-2 space-y-1 text-[13px] font-semibold leading-snug" aria-label="Tiga instruksi kecil">
+          <li>1. {review ? "Jawab dari ingatan, tanpa membuka materi." : `Pahami satu konsep bersama ${meta.teacher} (${stepInfo.estimateLabel}).`}</li>
+          <li>2. {review ? "Cek apakah rencana kemarin benar-benar terjadi." : "Lakukan praktik kecilnya, ada timer menemanimu."}</li>
+          <li>3. Refleksi jujur sebentar. Bolong pun bukan gagal.</li>
+        </ol>
+
+        <div className="mt-3">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-display text-base font-bold">Energimu hari ini?</p>
+            <button
+              type="button"
+              aria-pressed={day.heavy}
+              onClick={() => props.updateDay({ heavy: !day.heavy })}
+              className={`min-h-11 shrink-0 rounded-full border-2 px-3 py-1.5 text-[13px] font-extrabold ${
+                day.heavy
+                  ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                  : "border-[var(--border)] bg-[var(--surface)]"
+              }`}
+            >
+              {day.heavy ? "✓ " : ""}Hari berat
+            </button>
+          </div>
+          <div className="mt-2 grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Energi hari ini">
+            {ENERGY.map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={day.energy === v}
+                onClick={() => props.updateDay({ energy: v as Day["energy"] })}
+                className={`min-h-11 whitespace-nowrap rounded-full border-2 px-1 py-2 text-[13px] font-extrabold ${
+                  day.energy === v
+                    ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                    : "border-[var(--border)] bg-[var(--surface)]"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {!conditionChecked && (
+            <p className="mt-2 text-[13px] font-bold text-[var(--dim)]">
+              Pilih energimu dulu — ukuran langkah langsung menyesuaikan.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-3">
           <BigButton
             color={targetMeta.color}
             edge={targetMeta.edge}
             onClick={() => (review ? props.openLesson(review.id, true) : props.openLesson(next.id))}
           >
             <span className="inline-flex items-center gap-2">
-              <Play size={22} aria-hidden /> {review ? "MULAI ULANGAN" : "MULAI BELAJAR"}
+              <Play size={22} aria-hidden /> {review ? "MULAI ULANGAN" : "MULAI"}
             </span>
           </BigButton>
         </div>
+
+        <div className="mt-3 flex items-center gap-3">
+          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-2)]" aria-hidden>
+            <div className="h-full rounded-full transition-all" style={{ background: focus.color, width: `${focusPct}%` }} />
+          </div>
+          <p className="shrink-0 text-sm font-extrabold">
+            {focusPct}% <span className="font-bold text-[var(--dim)]">bukti kebiasaan</span>
+          </p>
+        </div>
+        <p className="mt-2 text-center text-[12px] font-extrabold text-[var(--dim)]" aria-label="Progres hari ini">
+          {todayDots.map(([label, done]) => `${done ? "✓" : "·"} ${label}`).join("   ")}
+        </p>
       </section>
-
-      {/* Alur lengkap hari ini, ringkas — detailnya di dalam sesi. */}
-      <section aria-label="Alur hari ini" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
-        <h2 className="font-display text-lg font-bold leading-tight">Alur hari ini</h2>
-        <ol className="mt-1 divide-y divide-[var(--border)]" aria-label="Empat langkah hari ini">
-          <FlowRow num={1} title="Cek kondisimu" done={conditionChecked} active={!conditionChecked}>
-            {conditionChecked ? (
-              <details>
-                <summary className="flex min-h-11 cursor-pointer items-center text-sm font-bold text-[var(--dim)]">
-                  Energi {ENERGY.find(([v]) => v === day.energy)?.[1] ?? "belum dipilih"}
-                  {day.heavy ? " · hari berat" : ""} · sesi {stepInfo.sizeLabel} — ketuk untuk ubah
-                </summary>
-                {energyChips}
-              </details>
-            ) : (
-              <>
-                <p className="mt-0.5 text-sm font-semibold text-[var(--dim)]">
-                  Pilih energimu — ukuran langkah langsung menyesuaikan.
-                </p>
-                {energyChips}
-              </>
-            )}
-          </FlowRow>
-
-          <FlowRow num={2} title={review ? "Ulangan dari ingatan" : "Belajar satu langkah"} active>
-            <p className="mt-0.5 text-sm font-semibold leading-relaxed text-[var(--dim)]">{target.title}</p>
-          </FlowRow>
-
-          <FlowRow num={3} title="Praktik nyata">
-            <p className="mt-0.5 text-sm font-semibold leading-relaxed text-[var(--dim)]">
-              {review
-                ? "Setelah ulangan, rencana jika–makamu dicek: benar-benar terjadi atau belum."
-                : stepInfo.practiceText}
-            </p>
-          </FlowRow>
-
-          <FlowRow num={4} title="Refleksi & bukti">
-            <p className="mt-0.5 text-sm font-semibold leading-relaxed text-[var(--dim)]">
-              Di akhir sesi kamu mencatat jujur apa yang terjadi. Besok ulangan membuktikan ingatanmu — di situlah bukti naik.
-            </p>
-          </FlowRow>
-        </ol>
-      </section>
-
-      <FoundationMap
-        plan={plan}
-        lessons={props.lessons}
-        currentId={next.id}
-        openLesson={props.openLesson}
-        goTab={props.goTab}
-      />
     </div>
   );
 }
@@ -1368,15 +1323,15 @@ function HariIni(props: {
         </section>
       )}
 
-      <section aria-label="Langkah menyesuaikan kondisimu" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
-        <h2 className="font-display text-lg font-bold">Langkahmu menyesuaikan kondisimu</h2>
+      <details className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
+        <summary className="font-display flex min-h-11 cursor-pointer items-center text-base font-bold">Kenapa langkahnya sebesar ini?</summary>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm font-semibold leading-relaxed">
           {stepInfo.reasons.map((r, i) => (
             <li key={i}>{r}</li>
           ))}
           <li>{stepInfo.windowLabel}</li>
         </ul>
-      </section>
+      </details>
 
       <section aria-label="Sesi pelajaran hari ini" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
         <p className="text-xs font-extrabold uppercase tracking-wide" style={{ color: meta.color }}>
@@ -1455,6 +1410,7 @@ function Jalur(props: {
   onSaveFocus: (f: FocusState) => void;
   openLesson: (id: string, review?: boolean) => void;
   openModule: () => void;
+  goTab: (t: Tab) => void;
 }) {
   const focusFaculty = FACULTIES.find((f) => f.paths.includes(props.plan.focus))?.id ?? FACULTIES[0]?.id ?? "";
   const [openId, setOpenId] = useState<string>(focusFaculty);
@@ -1465,10 +1421,13 @@ function Jalur(props: {
         <h1 className="font-display text-2xl font-bold">Akademi</h1>
         <p className="text-sm font-bold text-[var(--dim)]">Fokusmu dulu, fondasi lain menyusul satu per satu.</p>
       </header>
-      <section aria-label="Tahap perjalanan 0 sampai 100" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm sm:p-5">
-        <h2 className="font-display mb-3 text-lg font-bold leading-tight">Satu perjalanan: 0 → 100</h2>
-        <JourneyStages />
-      </section>
+      <FoundationMap
+        plan={props.plan}
+        lessons={props.lessons}
+        currentId={nextLesson(props.plan, props.lessons).id}
+        openLesson={props.openLesson}
+        goTab={props.goTab}
+      />
 
       <Suspense fallback={<LoadingScreen label="Menyiapkan kurikulum jalur fokus…" />}>
         <FocusCurriculum
@@ -1816,7 +1775,7 @@ function Bukti(props: {
         </p>
       </div>
       <p className="px-1 pb-2 text-center text-xs font-bold text-[var(--dim)]">
-        Personal Life Academy · versi 1.7.1
+        Personal Life Academy · versi 1.8.0
       </p>
     </div>
   );

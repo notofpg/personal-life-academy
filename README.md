@@ -6,10 +6,10 @@ pendamping (Saka, Bibo, Qori), praktik nyata, refleksi, rencana
 jika–maka, ulangan berjeda, dan bukti perubahan berjenjang tanpa
 progres palsu (tanpa XP, tanpa streak yang menghukum).
 
-**Versi 1.7.1** (label versi juga tampil di tab Bukti dalam aplikasi).
+**Versi 1.8.0** (label versi juga tampil di tab Bukti dalam aplikasi).
 Live di https://personal-life-academy.vercel.app
 
-Versi 1.7.1: tata letak dirapikan total mengikuti pola aplikasi
+Versi 1.8.0: tata letak dirapikan total mengikuti pola aplikasi
 belajar/pendamping mobile-first yang terbukti (satu tombol utama pendek
 per layar, satu indikator progres, navigasi bawah hilang saat sesi).
 Beranda kini berpusat pada inti PLA: satu kebiasaan buruk yang sedang
