@@ -1,4 +1,4 @@
-# PLA — Master Blueprint Decision Matrix (PROMPT 06)
+# PLA — Master Blueprint Decision Matrix (PROMPT 06, refined 06A)
 
 **Tanggal:** 30 Desember 2026 · Dokumen saja. Status: Final=pemilik, Rekomendasi=blueprint menunggu persetujuan implementasi, Menunggu=keputusan pemilik.
 
@@ -33,3 +33,17 @@
 | D27 | Perluasan fakultas setelah pilot tingkat transfer | Judul>isi kini | Kualitas sebelum jumlah | D16-D18 | Rekomendasi |
 
 **Berhenti:** tidak ada implementasi sebelum audit pemilik+ChatGPT dan persetujuan eksplisit.
+
+## Refinement 06A
+
+| ID | Keputusan | Alasan/bukti | Dampak | Dependensi | Status |
+|---|---|---|---|---|---|
+| D28 | Design system token/komponen §20 untuk prototype | Chip±40/label10 kini; perlu siap prototype | UI konsisten satu tangan | Persetujuan visual | Rekomendasi |
+| D29 | TTS default perangkat lokal+teks | Privasi/biaya/offline; suara remote berlabel | Tanpa akun/biaya awal | Uji Realme C35 | Rekomendasi |
+| D30 | Cloud TTS hanya setelah uji sampel buta | Naturalitas Indonesia belum terbukti telinga pemilik | Hindari langganan asal | Naskah uji+persetujuan | Menunggu |
+| D31 | Kandidat cloud Azure F0/Google, ElevenLabs narasi terpilih | Kuota/biaya riset 06A | Biaya terkendali | Verifikasi harga resmi hari keputusan | Rekomendasi |
+| D32 | Identitas suara per karakter dari tempo/jeda/peran | Gender saja tidak konsisten | Guru terasa berbeda | Uji sampel | Rekomendasi |
+| D33 | Audio tetap dicache, teks pribadi tidak ke cloud default | Biaya/privasi/latensi | Offline lebih jujur | Persetujuan kategori | Rekomendasi |
+| D34 | Eksekusi gelombang A–F paralel aman | Dependensi data→PWA, bukti→pilot | Cepat layak pakai | Persetujuan implementasi | Rekomendasi |
+
+**Berhenti 06A:** D28–D34 belum disetujui pemilik; tidak ada implementasi.

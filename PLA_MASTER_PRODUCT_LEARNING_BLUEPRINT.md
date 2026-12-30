@@ -1,4 +1,4 @@
-# PLA — Master Product & Learning Blueprint (PROMPT 06)
+# PLA — Master Product & Learning Blueprint (PROMPT 06, refined 06A)
 
 **Tanggal:** 30 Desember 2026 · **Mode:** read-only audit + dokumentasi. Tidak ada kode, UI, database, API, env, domain, deployment, atau data yang diubah.
 **Basis audit:** PLA `main` `22f4f9c` (kode aplikasi 1.4.0 `8bd4069`), blueprint 05/05A/05B, Inggris `269bed7` (r101), Public Speaking `eeec740`, Psikologi `9657d76`.
@@ -215,3 +215,71 @@ Risiko: judul besar isi tipis, personalisasi template, praktik ganda, AI luar ba
 10. Label fakultas turun fondasi sampai isi membuktikan?
 
 **Berhenti.** Implementasi menunggu audit pemilik+ChatGPT dan persetujuan eksplisit.
+
+## 20. Refinement 06A — Design System Siap Prototype
+
+[Rekomendasi] Pertahankan gambar/tema yang disukai pemilik; token berikut spesifikasi prototype, bukan redesign produksi dan bukan keputusan final visual.
+
+### 20.1 Identitas dan token
+- Karakter visual: sekolah kehidupan hangat, tenang, tidak kekanak-kanakan, tidak korporat dingin. Ilustrasi guru flat konsisten, latar sederhana, wajah tidak tertutup properti/teks.
+- Warna dasar terang: latar `#FFF8EC`, permukaan `#FFFFFF`, teks `#24312B`, teks sekunder `#5C6B62`, garis `#E4DCCB`. Aksen utama hijau daun `#2F7D5B`, aksen hangat `#E8A33D`, informasi `#356B9A`, bahaya `#B42318`, sukses `#287A4B`. Mode gelap setara kontras, bukan inversi asal. Warna tidak pernah satu-satunya penanda status; selalu label teks/ikon.
+- Tipografi: font sistem Android agar ringan; judul 24/30 semibold, subjudul 18/24 semibold, isi/input 16/24, label 14/20, keterangan minimum 13/18. Tidak ada teks fungsional 10–12px. Skala font sistem 130%/200% tidak memotong tombol.
+- Ruang 4/8/12/16/24/32; radius kartu 16, tombol 14, chip 999; bayangan sangat ringan; satu kolom maks 560px di desktop.
+- Ikon garis konsisten 24px dalam target 48px, selalu label teks untuk Hari Ini/Perjalanan/Bukti/Tanya Guru/Pengaturan/Data. Emoji bukan ikon fungsi.
+- Referensi visual prototype: kartu keputusan tunggal ala aplikasi belajar mobile, peta perjalanan vertikal bawah-ke-atas, lembar bawah untuk kondisi/refleksi, guru kecil di samping gelembung teks. Referensi perilaku, bukan menyalin merek/aset aplikasi lain.
+
+### 20.2 Komponen dan state
+| Komponen | Spesifikasi | State wajib |
+|---|---|---|
+| Tombol utama | Tinggi ≥56px, lebar penuh zona ibu jari, label kata kerja+langkah | normal, ditekan, loading tanpa geser, nonaktif beralasan |
+| Tombol sekunder/ghost | ≥48px, label jelas | fokus terlihat, tidak bersaing dengan utama |
+| Chip kondisi | ≥48px, maks 4 terlihat, pilihan teks | terpilih label+centang, bukan warna saja |
+| Kartu tindakan | Judul ≤2 baris, alasan ≤2, menit sesi/praktik terpisah | kosong, selesai, hari berat |
+| Langkah sesi | Judul, posisi, satu tugas, draft tersimpan | loading, error simpan, offline, resume |
+| Pilihan jawaban | ≥56px, label Pilih 1/Pilih semua yang benar + hitungan | terpilih, benar/salah berpenjelasan, terkunci setelah nilai |
+| Input teks/angka | ≥16px, label tetap, bantuan contoh | keyboard tidak menutup tombol, error dekat field |
+| Guru | Avatar ≤72px, nama+peran, gelembung maks 3–4 baris awal | AI/lokal, berpikir, gagal→fallback, berhenti suara |
+| Audio/video | Ketuk-dulu, durasi, transkrip, kecepatan | belum dimuat, memutar, jeda, gagal, offline |
+| Bukti/tren | Angka+definisi+periode, grafik berlabel teks | kosong memberi langkah pertama, data kurang jujur |
+| Dialog/lembar bawah | Judul, satu keputusan, batal jelas | Back menutup, fokus kembali |
+| Toast/status | Singkat, tidak menutup tombol | tersimpan, offline, backup perlu, gagal+jalan keluar |
+
+Micro-interaction: umpan balik sentuh <100ms, transisi 150–220ms, perayaan hanya bukti nyata, tanpa animasi berulang/berat, hormati reduced-motion. Loading memakai skeleton ukuran tetap; empty state menjelaskan sebab+langkah; error bahasa manusia+retry+data tidak hilang.
+
+### 20.3 Layar dan alur satu tangan
+- **Buka→praktik:** ikon PWA → Hari Ini langsung (tanpa splash lama) → cek kondisi 1 ketuk → satu tindakan+alasan → MULAI → konsep → cek → praktik jika-maka → laporan → refleksi → bukti/ulangan. Setiap layar satu tombol utama di bawah, Back internal, draft pulih.
+- **Hari Ini:** kepala ringkas + Tanya Guru/Pengaturan berlabel; kondisi; kartu tindakan; praktik/ulangan relevan; satu kalimat bukti. Pada 320×640 MULAI terlihat tanpa gulir.
+- **Perjalanan:** peta vertikal jalur fokus, status kata, prasyarat, fondasi jujur; akademi pendukung sebagai tugas kontekstual.
+- **Belajar/sesi:** layar penuh, guru tidak menutup soal, opsional berlabel tambahan menit, keluar tanpa hukuman.
+- **Bukti:** baseline/tren/praktik/tingkat/ulangan; bukan dinding statistik.
+- **Profil/Pengaturan/Data:** jadwal/target/suara/privasi/persetujuan AI/ekspor-impor-hapus/versi; tindakan berbahaya terpisah.
+- Keyboard: field+label+error+tombol terlihat, halaman menggulir terkendali, tab bar tidak menimpa tombol.
+
+## 21. Refinement 06A — Guru AI, Suara, Multimedia
+
+Detail TTS: `PLA_TTS_MULTIMEDIA_RESEARCH.md`. Ringkas keputusan rancangan:
+- Default suara perangkat lokal + teks; cloud TTS hanya setelah uji sampel buta dan persetujuan pemilik. Saka tenang berjeda, Bu Laras artikulasi contoh, Bibo cerah penyemangat, Qori instruksi Indonesia + model Inggris terpisah.
+- Guru AI state machine: diagnosis → ajar satu konsep → contoh → tanya → tunggu → petunjuk bertingkat tanpa bocor → koreksi miskonsepsi → latihan mandiri → praktik → ringkasan bukti. Bantuan memudar seiring bukti; kepribadian/bidang konsisten; konteks minimum per tugas; persetujuan dapat dicabut; fallback lokal berlabel; krisis dirujuk manusia.
+- Video/subtitle/transkrip/audio/diagram/demo/offline mengikuti standar §11 + dokumen TTS. Menonton/mendengar bukan bukti.
+
+## 22. Refinement 06A — Bukti Public Speaking dan Teknis
+
+- Bukti bicara hanya dari rekaman suara terdeteksi + refleksi, misi nyata + refleksi, uji tertunda skenario baru, transfer. Transkrip kosong, skip, pilihan ganda, menonton, XP/bintang penyelesaian = bukan bukti bicara.
+- Pemulihan: schemaVersion, validator, karantina data rusak, migrasi reversibel, ekspor-impor, backup milik pengguna, status simpan jujur.
+- PWA setelah data aman: manifest/ikon/SW berversi, update setelah draft tersimpan+persetujuan, offline shell/teks/audio terpilih, status koneksi jujur.
+- Aksesibilitas/performa: target §8/§20, lazy media, HP rendah/Realme C35, koneksi lambat, font besar, TalkBack, keyboard, reduced-motion.
+
+## 23. Refinement 06A — Rencana Eksekusi Paralel Aman
+
+| Gelombang | Paralel aman | Dependensi/gerbang |
+|---|---|---|
+| A Keamanan/data | Validator/skema/karantina/ekspor-impor; minimisasi+persetujuan AI; test anti-palsu | Selesai sebelum PWA/aktivasi AI |
+| B Prototype UI | Token/komponen 3 tab/sesi/bukti di preview; uji viewport/font/keyboard | Tidak mengubah data; persetujuan visual pemilik |
+| C Kualitas belajar | Standar materi/soal, pilot Public Speaking naskah+gerbang bukti | Bukti jujur dari A |
+| D Audio/multimedia | Uji sampel TTS, audit video/transkrip, cache audio tetap | Persetujuan biaya/privasi sebelum cloud |
+| E Pilot lengkap | Satu perjalanan sampai transfer di HP asli | A+B+C, D seperlunya |
+| F PWA/uji menyeluruh | IndexedDB→PWA/offline/update/restore, regresi | Data aman A; Android nyata |
+
+Target versi layak pakai tercepat: A+B+C minimum untuk satu hari dan satu pilot, bukan menunggu semua fakultas. Keamanan tidak dikorbankan demi paralelisme.
+
+**Berhenti 06A:** rekomendasi di atas belum keputusan pemilik. Implementasi menunggu persetujuan eksplisit.
