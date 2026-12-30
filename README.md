@@ -6,8 +6,32 @@ pendamping (Saka, Bibo, Qori), praktik nyata, refleksi, rencana
 jika–maka, ulangan berjeda, dan bukti perubahan berjenjang tanpa
 progres palsu (tanpa XP, tanpa streak yang menghukum).
 
-**Versi 1.6.0** (label versi juga tampil di tab Bukti dalam aplikasi).
+**Versi 1.7.1** (label versi juga tampil di tab Bukti dalam aplikasi).
 Live di https://personal-life-academy.vercel.app
+
+Versi 1.7.1: tata letak dirapikan total mengikuti pola aplikasi
+belajar/pendamping mobile-first yang terbukti (satu tombol utama pendek
+per layar, satu indikator progres, navigasi bawah hilang saat sesi).
+Beranda kini berpusat pada inti PLA: satu kebiasaan buruk yang sedang
+diubah (lama dicoret → baru), langkah kecil hari ini, praktik nyata,
+refleksi, dan bukti — tanpa malu, tanpa hukuman, bukan katalog
+pelajaran. Batang Tanya Guru/Mode baca jadi footer tetap yang tidak
+menutupi teks; teks penjelasan berulang dibuang dari semua layar.
+
+Versi 1.7.0: tampilan menjadi satu alur yang jelas — Beranda satu
+kartu alur hari ini 4 langkah berurutan (cek kondisi → belajar satu
+pelajaran/ulangan → praktik nyata → ulangan besok) dengan satu tombol
+utama, dan sesi pelajaran diberi rel 4 fase (Pahami → Latihan →
+Praktik → Selesai). Peta 0→100 yang sama di Beranda/Akademi/Bukti
+(0 Fondasi, 40 Terampil, 70 Mandiri, 100 Menerapkan); persen per jalur
+dihitung dari tingkat bukti pelajaran fondasinya, jadi naik hanya dari
+cek, penjelasan, ulangan berjeda, dan praktik nyata — bukan klik.
+Suara guru memilih suara Indonesia paling manusiawi yang terpasang di
+perangkat (natural/neural/Microsoft/Apple/Samsung didahulukan; suara
+Google hanya dipakai bila satu-satunya pilihan, dengan label jujur),
+bisa diganti pengguna dan diingat di perangkat, dengan jeda napas
+antarfrasa dan nada khas per guru. Tanpa langganan berbayar; suara
+akhir tetap bergantung suara yang terpasang di HP pengguna.
 
 Versi 1.6.0: Beranda menampilkan peta "Menata hidup dari awal"
 sesuai urutan fondasi dari profil pengguna, dengan satu langkah

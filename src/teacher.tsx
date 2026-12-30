@@ -1,10 +1,14 @@
 // Guru yang terlihat dan terdengar: panggung video guru animasi
 // (avatar bergerak + narasi suara perangkat + takarir) dan mode baca
 // (bacakan materi dengan sorotan bagian yang sedang dibaca).
-// Keduanya memakai speechSynthesis perangkat — ringan, tanpa berkas
-// audio, tanpa jaringan. Label jujur: ini animasi + suara perangkat,
-// bukan rekaman video orang asli. Bila suara Bahasa Indonesia tidak
-// ada di perangkat, itu dikatakan apa adanya dan teks tetap tampil.
+// Suara dipilih dari suara Bahasa Indonesia TERBAIK di perangkat:
+// suara natural/neural non-Google (Microsoft, Apple, Samsung, dll.)
+// selalu didahulukan; suara Google hanya dipakai bila itu satu-satunya
+// suara Indonesia yang tersedia, dan itu dikatakan jujur di layar.
+// Pengguna bisa mengganti suara sendiri; pilihannya diingat perangkat.
+// Ucapan dibuat manusiawi: teks dibersihkan dari simbol, dipecah per
+// kalimat/frasa pendek, diberi jeda napas antarfrasa, tempo sedikit
+// bervariasi, dan nada khas per guru. Tanpa langganan berbayar.
 // Soal pilihan ganda tidak pernah dibacakan otomatis dari sini.
 
 import { useEffect, useRef, useState } from "react";
@@ -19,44 +23,142 @@ export interface SpeechSegment {
 
 const RATES = [0.75, 0.9, 1, 1.15];
 
-function pickIndonesianVoice(): { voice: SpeechSynthesisVoice | null; hasId: boolean } {
+const VOICE_PREF_KEY = "pla-suara-guru-uri";
+
+/** Nada khas tiap guru agar tidak terdengar seperti satu robot yang sama. */
+const TEACHER_PITCH: Record<string, number> = { Saka: 0.92, Bibo: 1.12, Qori: 1.04 };
+
+export function isGoogleVoice(v: SpeechSynthesisVoice): boolean {
+  return /google/i.test(v.name) || /google/i.test(v.voiceURI);
+}
+
+/**
+ * Skor kualitas suara Indonesia. Yang dicari: natural dan manusiawi.
+ * Suara Google sengaja dihukum berat — permintaan pengguna jelas
+ * "jangan Google kalau bisa" — jadi ia hanya menang bila tidak ada
+ * suara Indonesia lain di perangkat.
+ */
+function voiceScore(v: SpeechSynthesisVoice): number {
+  const name = `${v.name} ${v.voiceURI}`.toLowerCase();
+  let score = 0;
+  if (v.lang.toLowerCase() === "id-id") score += 40;
+  else if (v.lang.toLowerCase().startsWith("id")) score += 30;
+  if (/natural|neural|premium|enhanced|high.?quality|wavenet|journey|studio/.test(name)) score += 45;
+  if (/microsoft|apple|samsung|amazon|nuance|ivona|acapela|cereproc|vocalizer/.test(name)) score += 30;
+  if (/gadis|damayanti|ardi|andika|dewi|sari|putri|budi|rina/.test(name)) score += 18;
+  if (v.localService) score += 10;
+  if (v.default) score += 4;
+  if (isGoogleVoice(v)) score -= 80;
+  if (/espeak|festival|compact|novelty|whisper|robot/.test(name)) score -= 50;
+  return score;
+}
+
+export interface VoiceInfo {
+  voice: SpeechSynthesisVoice | null;
+  hasId: boolean;
+  /** Semua suara Indonesia di perangkat, terbaik dulu. */
+  idVoices: SpeechSynthesisVoice[];
+  /** Ada suara Indonesia non-Google yang bisa dipilih. */
+  hasNonGoogleId: boolean;
+  usingGoogle: boolean;
+}
+
+function readVoicePref(): string {
+  try {
+    return window.localStorage.getItem(VOICE_PREF_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function pickIndonesianVoice(): VoiceInfo {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return { voice: null, hasId: false };
+    return { voice: null, hasId: false, idVoices: [], hasNonGoogleId: false, usingGoogle: false };
   }
   const voices = window.speechSynthesis.getVoices();
-  const id = voices.find((v) => v.lang.toLowerCase().startsWith("id"));
-  if (id) return { voice: id, hasId: true };
-  const any = voices.find((v) => v.default) ?? voices[0] ?? null;
-  return { voice: any, hasId: false };
+  const idVoices = voices
+    .filter((v) => v.lang.toLowerCase().startsWith("id"))
+    .sort((a, b) => voiceScore(b) - voiceScore(a));
+  const pref = readVoicePref();
+  const chosen =
+    idVoices.find((v) => v.voiceURI === pref) ??
+    idVoices[0] ??
+    voices.find((v) => v.default) ??
+    voices[0] ??
+    null;
+  return {
+    voice: chosen,
+    hasId: idVoices.length > 0,
+    idVoices,
+    hasNonGoogleId: idVoices.some((v) => !isGoogleVoice(v)),
+    usingGoogle: chosen ? isGoogleVoice(chosen) : false,
+  };
+}
+
+/**
+ * Bersihkan teks agar dibaca seperti manusia, bukan dibaca simbolnya:
+ * panah, persen, singkatan, dan tanda baca ganda diubah jadi kata/jeda.
+ */
+export function humanizeSpeechText(text: string): string {
+  return text
+    .replace(/[“”"]/g, "")
+    .replace(/→/g, ", lalu ")
+    .replace(/±/g, "sekitar ")
+    .replace(/(\d)\s*%/g, "$1 persen")
+    .replace(/(\d)\.(\d{3})\b/g, "$1$2")
+    .replace(/(\d),(\d)/g, "$1 koma $2")
+    .replace(/\bdll\./gi, "dan lain-lain")
+    .replace(/\bdsb\./gi, "dan sebagainya")
+    .replace(/\bmis\./gi, "misalnya")
+    .replace(/\bHP\b/g, "hape")
+    .replace(/\s*[—–]\s*/g, ", ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /** Pemutar ucapan per segmen: putar/jeda/berhenti/kecepatan + sorotan.
- * Teks panjang dipecah per kalimat (maks ~160 karakter per ucapan):
- * speechSynthesis Android berhenti/macet pada ucapan panjang, jadi satu
- * paragraf utuh bisa membuat mode baca diam selamanya di tengah.
- * Pengawas waktu memajukan bacaan bila onend tidak pernah datang. */
-function useSpeechPlayer(segments: SpeechSegment[]) {
+ * Teks dipecah per kalimat, kalimat panjang dipecah lagi per frasa:
+ * speechSynthesis Android macet pada ucapan panjang, dan frasa pendek
+ * dengan jeda napas terdengar jauh lebih manusiawi daripada satu
+ * paragraf dibaca datar tanpa henti. Pengawas waktu memajukan bacaan
+ * bila onend tidak pernah datang. */
+function useSpeechPlayer(segments: SpeechSegment[], teacher = "Saka") {
   const supported = typeof window !== "undefined" && "speechSynthesis" in window;
   const units = segments.flatMap((seg, segIdx) => {
-    const sentences = seg.text.match(/[^.!?…]+[.!?…]+["”)]?\s*|[^.!?…]+$/g) ?? [seg.text];
-    const packed: string[] = [];
+    const sentences =
+      humanizeSpeechText(seg.text).match(/[^.!?…]+[.!?…]+["”)]?\s*|[^.!?…]+$/g) ?? [seg.text];
+    const phrases: { text: string; pauseAfter: number }[] = [];
     for (const sentence of sentences) {
       const clean = sentence.trim();
       if (!clean) continue;
-      const last = packed[packed.length - 1];
-      if (last && last.length + clean.length <= 160) packed[packed.length - 1] = `${last} ${clean}`;
-      else packed.push(clean);
+      // Kalimat panjang: pecah di koma/titik koma agar ada napas alami.
+      const parts =
+        clean.length > 110
+          ? clean.split(/(?<=,|;)\s+/).filter(Boolean)
+          : [clean];
+      parts.forEach((part, i) => {
+        const last = i === parts.length - 1;
+        phrases.push({
+          text: part.trim(),
+          // Jeda napas: akhir kalimat lebih lama, akhir bagian paling lama.
+          pauseAfter: last ? 420 : 180,
+        });
+      });
     }
-    return packed.map((text) => ({ seg: segIdx, text }));
+    if (phrases.length > 0) {
+      const tail = phrases[phrases.length - 1];
+      if (tail) tail.pauseAfter = 650;
+    }
+    return phrases.map((ph) => ({ seg: segIdx, ...ph }));
   });
   const [unitIdx, setUnitIdx] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [rate, setRate] = useState(0.9);
+  const [rate, setRate] = useState(0.92);
   const [voiceInfo, setVoiceInfo] = useState(() => pickIndonesianVoice());
   const idx = unitIdx >= 0 ? (units[unitIdx]?.seg ?? -1) : -1;
-  const stateRef = useRef({ unit: -1, playing: false, rate: 0.9, gen: 0 });
+  const stateRef = useRef({ unit: -1, playing: false, rate: 0.92, gen: 0 });
   stateRef.current = { unit: unitIdx, playing, rate, gen: stateRef.current.gen };
   const timerRef = useRef<number | null>(null);
 
@@ -91,36 +193,40 @@ function useSpeechPlayer(segments: SpeechSegment[]) {
     setFinished(false);
     clearTimer();
     const words = unit.text.split(/\s+/).filter(Boolean).length;
-    const estimateMs = Math.max(2400, (words * 430) / useRate);
-    if (!supported) {
-      // Tanpa suara perangkat: takarir tetap berjalan terjadwal agar
-      // animasi guru dan sorotan tetap hidup, dengan label jujur.
+    const estimateMs = Math.max(2200, (words * 440) / useRate);
+    const advanceAfterPause = () => {
+      if (!stateRef.current.playing || stateRef.current.gen !== gen) return;
+      clearTimer();
+      // Jeda napas antarfrasa: inilah yang membedakan dari robot datar.
       timerRef.current = window.setTimeout(() => {
         if (stateRef.current.playing && stateRef.current.gen === gen) {
           speakUnit(start + 1, stateRef.current.rate);
         }
-      }, estimateMs);
+      }, unit.pauseAfter);
+    };
+    if (!supported) {
+      // Tanpa suara perangkat: takarir tetap berjalan terjadwal agar
+      // animasi guru dan sorotan tetap hidup, dengan label jujur.
+      timerRef.current = window.setTimeout(advanceAfterPause, estimateMs);
       return;
     }
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(unit.text);
     utter.lang = "id-ID";
-    utter.rate = useRate;
+    // Tempo sedikit bervariasi per frasa (±3%) seperti orang bicara,
+    // bukan metronom. Nada khas guru, bukan nada bawaan robot.
+    utter.rate = useRate * (0.97 + ((start * 37) % 5) * 0.015);
+    utter.pitch = TEACHER_PITCH[teacher] ?? 1;
     const { voice } = pickIndonesianVoice();
     if (voice) utter.voice = voice;
-    const advance = () => {
-      if (stateRef.current.playing && stateRef.current.gen === gen) {
-        speakUnit(start + 1, stateRef.current.rate);
-      }
-    };
-    utter.onend = advance;
+    utter.onend = advanceAfterPause;
     utter.onerror = (e) => {
       if (e.error === "canceled" || e.error === "interrupted") return;
-      advance();
+      advanceAfterPause();
     };
     window.speechSynthesis.speak(utter);
     // Pengawas: sebagian perangkat tidak pernah mengirim onend.
-    timerRef.current = window.setTimeout(advance, estimateMs + 6000);
+    timerRef.current = window.setTimeout(advanceAfterPause, estimateMs + 6000);
   };
 
   const play = () => {
@@ -137,7 +243,7 @@ function useSpeechPlayer(segments: SpeechSegment[]) {
           if (stateRef.current.playing && stateRef.current.gen === gen) {
             speakUnit(unitIdx + 1, stateRef.current.rate);
           }
-        }, Math.max(3000, (words * 430) / rate) + 6000);
+        }, Math.max(3000, (words * 440) / rate) + 6000);
       }
       return;
     }
@@ -168,6 +274,34 @@ function useSpeechPlayer(segments: SpeechSegment[]) {
     if (playing && unitIdx >= 0) speakUnit(unitIdx, r);
   };
 
+  /** Ganti suara: pilihan diingat perangkat, ucapan berjalan diulang. */
+  const changeVoice = (voiceURI: string) => {
+    try {
+      window.localStorage.setItem(VOICE_PREF_KEY, voiceURI);
+    } catch {
+      // Penyimpanan penuh/diblokir: suara tetap berganti sesi ini.
+    }
+    setVoiceInfo(pickIndonesianVoice());
+    if (playing && unitIdx >= 0) speakUnit(unitIdx, rate);
+  };
+
+  /** Contoh suara terpilih, satu kalimat sapaan guru. */
+  const previewVoice = () => {
+    if (!supported) return;
+    stop();
+    const utter = new SpeechSynthesisUtterance(
+      humanizeSpeechText(
+        `Halo, aku ${teacher}, gurumu. Kita belajar pelan-pelan saja, satu langkah kecil hari ini.`,
+      ),
+    );
+    utter.lang = "id-ID";
+    utter.rate = rate;
+    utter.pitch = TEACHER_PITCH[teacher] ?? 1;
+    const { voice } = pickIndonesianVoice();
+    if (voice) utter.voice = voice;
+    window.speechSynthesis.speak(utter);
+  };
+
   useEffect(
     () => () => {
       stateRef.current.gen += 1;
@@ -190,6 +324,8 @@ function useSpeechPlayer(segments: SpeechSegment[]) {
     stop,
     restart,
     changeRate,
+    changeVoice,
+    previewVoice,
     speakFrom: (segIdx: number) => {
       const first = units.findIndex((u) => u.seg === segIdx);
       speakUnit(first >= 0 ? first : 0, rate);
@@ -197,10 +333,69 @@ function useSpeechPlayer(segments: SpeechSegment[]) {
   };
 }
 
-function voiceLabel(supported: boolean, hasId: boolean, voiceName: string | undefined): string {
-  if (!supported) return "Perangkat ini tidak menyediakan suara bacaan — takarir tetap berjalan dan materi bisa dibaca sendiri.";
-  if (hasId) return `Suara Bahasa Indonesia dari perangkatmu${voiceName ? ` (${voiceName})` : ""}.`;
-  return "Suara Bahasa Indonesia tidak ditemukan di perangkat ini — suara bawaan dipakai, takarir tetap tampil penuh.";
+type SpeechPlayer = ReturnType<typeof useSpeechPlayer>;
+
+function voiceLabel(player: SpeechPlayer): string {
+  const info = player.voiceInfo;
+  if (!player.supported)
+    return "Perangkat ini tidak menyediakan suara bacaan — takarir tetap berjalan dan materi bisa dibaca sendiri.";
+  if (!info.hasId)
+    return "Suara Bahasa Indonesia tidak ditemukan di perangkat ini — suara bawaan dipakai, takarir tetap tampil penuh.";
+  if (info.usingGoogle && !info.hasNonGoogleId)
+    return "Di perangkat ini hanya tersedia suara Google untuk Bahasa Indonesia, jadi itu yang dipakai sementara. Pasang suara Indonesia lain (mis. Microsoft/Samsung) di pengaturan Text-to-speech HP-mu, lalu pilih di sini — otomatis jadi bukan Google.";
+  if (info.usingGoogle)
+    return "Suara Google sedang terpilih. Ada suara Indonesia lain di perangkat ini — ganti di pilihan suara agar lebih manusiawi.";
+  return `Suara ${info.voice?.name ?? "Indonesia"} — bukan Google, dipilih yang paling natural di perangkatmu.`;
+}
+
+/** Pilihan suara guru: daftar suara Indonesia terbaik dulu + contoh. */
+function VoiceControls(props: { player: SpeechPlayer; teacher: string }) {
+  const { player } = props;
+  const info = player.voiceInfo;
+  if (!player.supported) {
+    return <p className="text-xs font-bold text-[var(--dim)]">{voiceLabel(player)}</p>;
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-xs font-bold text-[var(--dim)]">{voiceLabel(player)}</p>
+      {info.idVoices.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex min-w-0 flex-1 items-center gap-2">
+            <span className="shrink-0 text-xs font-extrabold text-[var(--dim)]">Suara {props.teacher}</span>
+            <select
+              aria-label={`Pilih suara ${props.teacher}`}
+              value={info.voice?.voiceURI ?? ""}
+              onChange={(e) => player.changeVoice(e.target.value)}
+              className="min-h-11 min-w-0 flex-1 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-bold"
+            >
+              {info.idVoices.map((v) => (
+                <option key={v.voiceURI} value={v.voiceURI}>
+                  {v.name}
+                  {isGoogleVoice(v) ? " (Google)" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="button"
+            onClick={player.previewVoice}
+            className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-[var(--accent)] px-3.5 py-2 font-extrabold text-[var(--accent)]"
+          >
+            <Volume2 size={18} aria-hidden /> Coba suara
+          </button>
+        </div>
+      )}
+      {info.idVoices.length === 1 && (
+        <button
+          type="button"
+          onClick={player.previewVoice}
+          className="flex min-h-11 items-center gap-1.5 rounded-2xl border-2 border-[var(--accent)] px-3.5 py-2 font-extrabold text-[var(--accent)]"
+        >
+          <Volume2 size={18} aria-hidden /> Coba suara {props.teacher}
+        </button>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -220,7 +415,7 @@ export function TeacherStage(props: {
     heading: `Baris ${i + 1}`,
     text,
   }));
-  const player = useSpeechPlayer(segments);
+  const player = useSpeechPlayer(segments, props.teacher);
   const current = player.idx >= 0 ? props.lines[player.idx] : undefined;
   const started = player.idx >= 0 || player.finished;
   const progress =
@@ -345,11 +540,13 @@ export function TeacherStage(props: {
           )}
         </div>
       </div>
-      <p className="bg-[var(--surface)] px-5 py-3 text-xs font-bold text-[var(--dim)]">
-        Video guru animasi di dalam aplikasi: {props.teacher} bergerak dan berbicara memakai suara
-        perangkatmu, bukan rekaman video orang asli.{" "}
-        {voiceLabel(player.supported, player.voiceInfo.hasId, player.voiceInfo.voice?.name)}
-      </p>
+      <div className="space-y-2 bg-[var(--surface)] px-5 py-3">
+        <p className="text-xs font-bold text-[var(--dim)]">
+          Video guru animasi di dalam aplikasi: {props.teacher} bergerak dan berbicara memakai suara
+          perangkatmu, bukan rekaman video orang asli.
+        </p>
+        <VoiceControls player={player} teacher={props.teacher} />
+      </div>
     </section>
   );
 }
@@ -365,7 +562,7 @@ export function ReadAloud(props: {
   color: string;
   edge: string;
 }) {
-  const player = useSpeechPlayer(props.segments);
+  const player = useSpeechPlayer(props.segments, props.teacher);
   const listRef = useRef<HTMLDivElement>(null);
   // Teks bacaan dilipat secara bawaan: daftar seluruh materi di atas
   // halaman materi membuat layar sangat panjang dan area gulir bersarang
@@ -395,10 +592,13 @@ export function ReadAloud(props: {
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg font-bold leading-tight">Mode baca — dengarkan materinya</h2>
           <p className="text-sm font-bold text-[var(--dim)]">
-            {props.teacher} membacakan seluruh materi; bagian yang sedang dibaca tersorot.{" "}
-            {voiceLabel(player.supported, player.voiceInfo.hasId, player.voiceInfo.voice?.name)}
+            {props.teacher} membacakan seluruh materi; bagian yang sedang dibaca tersorot.
           </p>
         </div>
+      </div>
+
+      <div className="mt-3">
+        <VoiceControls player={player} teacher={props.teacher} />
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2.5">

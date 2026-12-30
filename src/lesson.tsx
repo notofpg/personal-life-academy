@@ -94,6 +94,19 @@ function localRubric(lesson: Lesson, text: string): { classification: LessonProg
 type Step =
   | "saka" | "tujuan" | "inti" | "video" | "ajar" | "cek" | "cek2" | "tantangan" | "jelaskan" | "praktik"
   | "simulasi" | "hambatan" | "refleksi" | "penutup" | "selesai" | "ulangan" | "ulangan-selesai" | "tunda-selesai";
+/** Empat fase sesi: pemula cukup tahu sedang di fase mana. */
+const PHASES = [
+  { name: "Pahami", steps: ["saka", "tujuan", "inti", "video", "ajar"] },
+  { name: "Latihan", steps: ["cek", "cek2", "tantangan", "jelaskan", "simulasi"] },
+  { name: "Praktik", steps: ["praktik", "hambatan", "refleksi", "penutup"] },
+  { name: "Selesai", steps: ["selesai"] },
+] as const;
+
+function phaseOf(step: string): number {
+  const i = PHASES.findIndex((ph) => (ph.steps as readonly string[]).includes(step));
+  return i >= 0 ? i : 0;
+}
+
 const STEP_LABEL: Record<string, string> = {
   saka: "Video guru",
   tujuan: "Tujuan",
@@ -717,40 +730,45 @@ export function LessonSession(props: {
   ];
 
   return (
-    <div className="pb-24">
+    <div className="flex min-h-0 flex-1 flex-col">
+     <div className="min-h-0 flex-1 overflow-y-auto pb-6">
       <button type="button" onClick={props.onClose} className="mb-3 flex min-h-11 items-center gap-1.5 px-1 font-extrabold text-[var(--accent)]">
         <ArrowLeft size={19} aria-hidden /> Kembali
       </button>
 
       <div className="rounded-3xl p-4 text-white" style={{ background: meta.color }}>
-        <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">
-          {meta.name} · {meta.faculty}
-        </p>
-        <h1 className="font-display mt-1 text-2xl font-bold leading-tight">{lesson.title}</h1>
+        <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">{meta.name}</p>
+        <h1 className="font-display mt-1 text-[22px] font-bold leading-tight">{lesson.title}</h1>
         <p className="mt-1 text-sm font-bold opacity-90">
           {props.review
             ? `Ulangan ${REVIEW_ESTIMATE.estimateLabel} dari ingatan`
-            : `Sesi di aplikasi ${props.stepInfo.estimateLabel} · ${props.stepInfo.stepCount} langkah (${props.stepInfo.sizeLabel})`}
-          {props.existing && level ? ` · bukti sekarang: ${LEVEL_LABEL[level]}` : ""}
+            : `${props.stepInfo.estimateLabel} · ${props.stepInfo.stepCount} langkah${ringkas ? " · hari berat: intinya saja" : ""}`}
+          {props.existing && level ? ` · bukti: ${LEVEL_LABEL[level]}` : ""}
         </p>
-        {ringkas && !props.review && (
-          <p className="mt-1 text-sm font-bold opacity-90">
-            Hari berat: intinya saja yang wajib. Materi lengkap, video, dan jelaskan kembali tetap bisa dibuka sebagai opsional — tidak masuk janji waktu dan tidak memberi bukti bila dilewati.
-          </p>
-        )}
       </div>
 
-      {!props.review && stepIdx >= 0 && (
-        <div className="mt-4" aria-label={`Langkah sesi ${stepIdx + 1} dari ${stepOrder.length}: ${step === "saka" ? `Video ${meta.teacher}` : STEP_LABEL[step]}`}>
-          <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
-            Langkah {stepIdx + 1} dari {stepOrder.length} · {step === "saka" ? `Video ${meta.teacher}` : STEP_LABEL[step]} · sesi {props.stepInfo.estimateLabel}
-          </p>
-          <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]" aria-hidden>
+      {!props.review && (
+        <div
+          className="mt-4"
+          aria-label={`Fase ${phaseOf(step) + 1} dari 4: ${PHASES[phaseOf(step)]?.name}. Langkah ${stepIdx + 1} dari ${stepOrder.length}: ${step === "saka" ? `Video ${meta.teacher}` : STEP_LABEL[step]}`}
+        >
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="font-display text-[15px] font-bold">
+              {PHASES[phaseOf(step)]?.name}
+              <span className="font-bold text-[var(--dim)]">
+                {" "}· {step === "saka" ? `Video ${meta.teacher}` : STEP_LABEL[step]}
+              </span>
+            </p>
+            <p className="shrink-0 text-sm font-extrabold text-[var(--dim)]">
+              {stepIdx >= 0 ? `${stepIdx + 1} dari ${stepOrder.length}` : "opsional"}
+            </p>
+          </div>
+          <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--surface-2)]" aria-hidden>
             <div
               className="h-full rounded-full transition-all"
               style={{
                 background: meta.color,
-                width: `${Math.round(((stepIdx + 1) / stepOrder.length) * 100)}%`,
+                width: `${stepIdx >= 0 ? Math.round(((stepIdx + 1) / stepOrder.length) * 100) : 8}%`,
               }}
             />
           </div>
@@ -768,7 +786,7 @@ export function LessonSession(props: {
               edge={meta.edge}
             />
             <BigButton color={meta.color} edge={meta.edge} onClick={() => setStep("tujuan")}>
-              LANJUT: TUJUAN & CEK AWAL
+              LANJUT
             </BigButton>
             <GhostButton onClick={() => setStep("tujuan")}>
               Lewati video {meta.teacher}, langsung tujuan
@@ -780,7 +798,7 @@ export function LessonSession(props: {
           <>
             <TeacherBubble
               teacher={meta.teacher}
-              text={`${props.stepInfo.teacherNote} Satu konsep saja hari ini, tapi benar-benar kita pegang: ${lesson.goal}`}
+              text={`Satu konsep saja hari ini, tapi benar-benar kita pegang: ${lesson.goal}`}
             />
             <section aria-label="Konsep inti" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
               <h2 className="font-display text-lg font-bold">Konsep intinya</h2>
@@ -825,7 +843,7 @@ export function LessonSession(props: {
               </div>
             </details>
             <BigButton color={meta.color} edge={meta.edge} onClick={() => setStep("cek")}>
-              SUDAH KUBACA, CEK PEMAHAMANKU
+              CEK PEMAHAMANKU
             </BigButton>
             <GhostButton onClick={() => finish({ check: "skip", check2: "skip", explainClass: "skip", practice: "dilewati" })}>
               Lewati pelajaran ini (tanpa bukti)
@@ -979,7 +997,7 @@ export function LessonSession(props: {
               text="Untuk pelajaran ini belum ada video topik yang terverifikasi bisa diputar di dalam aplikasi, jadi tidak kupasang video asal-asalan. Video gurumu sudah membuka sesi tadi; materinya tetap lengkap dan bisa kubacakan lewat mode baca."
             />
             <BigButton color={meta.color} edge={meta.edge} onClick={() => { setAjarPage(0); setStep("ajar"); }}>
-              LANJUT BELAJAR + MODE BACA
+              LANJUT + MODE BACA
             </BigButton>
           </>
         )}
@@ -1136,7 +1154,7 @@ export function LessonSession(props: {
               </BigButton>
             ) : (
               <BigButton color={meta.color} edge={meta.edge} onClick={() => { setReadReturn(null); setStep("cek"); }}>
-                SUDAH DIBACA, CEK PEMAHAMANKU
+                CEK PEMAHAMANKU
               </BigButton>
             )}
             {ajarPage > 0 && (
@@ -1360,7 +1378,7 @@ export function LessonSession(props: {
                   </GhostButton>
                 )}
                 <BigButton color={meta.color} edge={meta.edge} onClick={() => setStep("praktik")}>
-                  LANJUT: PRAKTIK NYATA
+                  LANJUT PRAKTIK
                 </BigButton>
               </>
             )}
@@ -1726,7 +1744,7 @@ export function LessonSession(props: {
             </section>
             {prog.status === "bukti-sementara" && props.nextLesson && (
               <BigButton color={meta.color} edge={meta.edge} onClick={() => { if (props.nextLesson) props.onOpenLesson(props.nextLesson.id); }}>
-                LANJUT: {props.nextLesson.title.toUpperCase()}
+                PELAJARAN BERIKUTNYA
               </BigButton>
             )}
             {mode === "standar" && multiQ && (
@@ -1840,33 +1858,6 @@ export function LessonSession(props: {
       </div>
 
       {step !== "selesai" && step !== "ulangan-selesai" && step !== "tunda-selesai" && (
-        <div className="sticky bottom-2 z-10 mt-5 flex gap-2.5 rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-2 shadow-lg">
-          <button
-            type="button"
-            onClick={() => {
-              setAskOpen(true);
-              window.setTimeout(() => askRef.current?.scrollIntoView({ block: "start", behavior: "auto" }), 80);
-            }}
-            className="font-display flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-3 py-2 font-bold text-white"
-            style={{ background: meta.color }}
-          >
-            <MessageCircle size={20} aria-hidden /> Tanya {meta.teacher} bebas
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (step !== "ajar") setReadReturn(step);
-              setAjarPage(0);
-              setStep("ajar");
-            }}
-            className="font-display flex min-h-11 flex-1 items-center justify-center gap-2 rounded-2xl border-2 border-[var(--accent)] px-3 py-2 font-bold text-[var(--accent)]"
-          >
-            <Volume2 size={20} aria-hidden /> Mode baca
-          </button>
-        </div>
-      )}
-
-      {step !== "selesai" && step !== "ulangan-selesai" && step !== "tunda-selesai" && (
         <div ref={askRef}>
           <AskTeacher
             lesson={lesson}
@@ -1877,6 +1868,34 @@ export function LessonSession(props: {
             onOpenChange={setAskOpen}
             context={`${profileContext(props.profile)} Kondisi hari ini: ${props.conditionLabel}. ${memoryContext} Hambatan tercatat: ${prog.obstacle || "belum ada"}.`.slice(0, 600)}
           />
+        </div>
+      )}
+
+     </div>
+      {step !== "selesai" && step !== "ulangan-selesai" && step !== "tunda-selesai" && (
+        <div className="pb-safe -mx-4 flex shrink-0 gap-2.5 border-t-2 border-[var(--border)] bg-[var(--surface)] px-4 pt-3 sm:-mx-6 sm:px-6">
+          <button
+            type="button"
+            onClick={() => {
+              setAskOpen(true);
+              window.setTimeout(() => askRef.current?.scrollIntoView({ block: "start", behavior: "auto" }), 80);
+            }}
+            className="font-display flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl px-3 py-2.5 font-bold text-white"
+            style={{ background: meta.color }}
+          >
+            <MessageCircle size={20} aria-hidden /> Tanya {meta.teacher}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (step !== "ajar") setReadReturn(step);
+              setAjarPage(0);
+              setStep("ajar");
+            }}
+            className="font-display flex min-h-12 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] px-3 py-2.5 font-bold text-[var(--accent)]"
+          >
+            <Volume2 size={20} aria-hidden /> Mode baca
+          </button>
         </div>
       )}
 

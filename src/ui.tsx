@@ -21,7 +21,7 @@ export function BigButton(props: {
       type="button"
       disabled={props.disabled}
       onClick={props.onClick}
-      className="btn-chunky font-display min-h-14 w-full rounded-3xl px-5 py-4 text-lg font-bold leading-tight text-white disabled:opacity-50 sm:text-xl"
+      className="btn-chunky font-display min-h-14 w-full rounded-2xl px-5 py-3.5 text-base font-bold leading-tight tracking-wide text-white disabled:opacity-50 sm:text-lg"
       style={
         {
           background: props.color ?? "var(--accent)",
@@ -39,7 +39,7 @@ export function GhostButton(props: { children: ReactNode; onClick: () => void })
     <button
       type="button"
       onClick={props.onClick}
-      className="font-display w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] px-6 py-3 text-base font-bold text-[var(--dim)]"
+      className="font-display min-h-12 w-full rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-base font-bold text-[var(--dim)]"
     >
       {props.children}
     </button>
@@ -56,9 +56,9 @@ export function TeacherBubble(props: { teacher: string; text: string }) {
         width={56}
         height={56}
       />
-      <div className="min-w-0 flex-1 rounded-3xl rounded-tl-md bg-[var(--surface)] p-4 shadow-sm">
+      <div className="min-w-0 flex-1 rounded-3xl rounded-tl-md bg-[var(--surface)] p-3.5 shadow-sm">
         <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--accent)]">{props.teacher} · gurumu</p>
-        <p className="mt-1 font-semibold leading-relaxed">{props.text}</p>
+        <p className="mt-1 text-[15px] font-semibold leading-relaxed">{props.text}</p>
       </div>
     </div>
   );
@@ -70,7 +70,7 @@ export function Chip(props: { label: string; active: boolean; onClick: () => voi
       type="button"
       aria-pressed={props.active}
       onClick={props.onClick}
-      className={`min-h-11 rounded-full border-2 px-4 py-2.5 text-sm font-extrabold transition-colors ${
+      className={`min-h-11 w-full whitespace-nowrap rounded-full border-2 px-2 py-2.5 text-center text-sm font-extrabold transition-colors ${
         props.active
           ? "border-[var(--accent)] bg-[var(--accent)] text-white"
           : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"

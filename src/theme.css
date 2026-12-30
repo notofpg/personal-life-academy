@@ -25,12 +25,12 @@
 
 :root {
   color-scheme: light dark;
-  --bg: #f5f3ff;
+  --bg: #f6f5fb;
   --surface: #ffffff;
   --surface-2: #ede9fe;
   --text: #241b3a;
   --dim: #6f6790;
-  --border: #ddd6fe;
+  --border: #e3def5;
   --accent: #6d28d9;
   --accent-dark: #4c1d95;
   --on-accent: #ffffff;
@@ -64,6 +64,13 @@ body {
   font-family: var(--font-body);
   background: var(--bg);
   color: var(--text);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Kartu bersih: bayangan sangat tipis, bukan melayang berat di HP lemah. */
+.shadow-sm {
+  box-shadow: 0 1px 2px rgba(36, 27, 58, 0.05), 0 4px 16px rgba(36, 27, 58, 0.04);
 }
 
 .font-display {

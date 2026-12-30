@@ -939,29 +939,25 @@ export function FocusCurriculum(props: {
   const [examWeek, setExamWeek] = useState<number | null>(null);
 
   return (
-    <section aria-label="Kurikulum jalur fokus 4 minggu" className="overflow-hidden rounded-3xl bg-[var(--surface)] shadow-sm">
-      <div className="p-5 text-white" style={{ background: meta.color }}>
+    <section aria-label="Kurikulum jalur fokus 4 minggu" className="space-y-3">
+      <div className="rounded-3xl p-4 text-white" style={{ background: meta.color }}>
         <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">
-          Jalur fokusmu didalami · kurikulum 4 minggu
+          Jalur fokusmu · kurikulum 4 minggu
         </p>
-        <h2 className="font-display mt-1 text-2xl font-bold leading-tight">{meta.name}</h2>
+        <h2 className="font-display mt-1 text-[22px] font-bold leading-tight">{meta.name}</h2>
         <p className="mt-1 text-sm font-bold opacity-90">
-          Ini jalur terberat dari profilmu, jadi ini yang didalami jadi kurikulum sungguhan: minggu, modul,
-          subbab, prasyarat, tugas hidup, ujian tahap dengan remedial. Fakultas lain tetap fondasi — tidak
-          diperluas dulu, tidak dipalsukan. Kamu sekarang di Minggu {weekNow}.
+          Kamu di Minggu {weekNow} dari 4. Gagal ujian bukan hukuman — bab lemah jadi remedial.
         </p>
       </div>
-      <div className="space-y-3 p-4">
+      <div className="space-y-3">
         <TeacherStage
           teacher={meta.teacher}
           title={`Jalur fokusmu: ${meta.name}`}
           color={meta.color}
           edge={meta.edge}
           lines={[
-            `Halo${profile.name ? `, ${profile.name}` : ""}, aku ${meta.teacher}. Ini jalur terberat dari profilmu — ${meta.name} — jadi jalur inilah yang kudalamkan jadi kurikulum 4 minggu untukmu.`,
-            `Kamu sekarang di Minggu ${weekNow}: ${weeks[weekNow - 1]?.title ?? ""}. ${weeks[weekNow - 1]?.goal ?? ""}`,
-            `Tiap minggu ada modul, subbab berprasyarat, materi pendalaman yang bisa kubacakan lewat mode baca, tugas hidup bertingkat, dan ujian tahap. Gagal ujian bukan hukuman: bab yang lemah jadi remedial terarah.`,
-            `Buka minggumu di bawah, dengarkan pendalamannya, lalu kerjakan babnya satu per satu. Di tiap bab aku membuka sesi dengan video guru dan bisa kamu tanya bebas.`,
+            `Halo${profile.name ? `, ${profile.name}` : ""}, aku ${meta.teacher}. Ini jalur terberatmu, jadi ini yang kita dalami 4 minggu.`,
+            `Kamu di Minggu ${weekNow}: ${weeks[weekNow - 1]?.title ?? ""}. Buka minggumu di bawah, kerjakan babnya satu per satu.`,
           ]}
         />
         {weeks.map((wk, i) => {
@@ -971,7 +967,7 @@ export function FocusCurriculum(props: {
           const passed = exam && exam.total > 0 && exam.score / exam.total >= 0.7;
           const open = openWeek === w;
           return (
-            <div key={w} className="rounded-3xl border-2 border-[var(--border)]">
+            <div key={w} className="rounded-3xl bg-[var(--surface)] shadow-sm">
               <button
                 type="button"
                 aria-expanded={open}
