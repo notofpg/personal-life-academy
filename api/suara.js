@@ -32,11 +32,32 @@ import { claimMemorySlot } from "./_penjaga.js";
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 const KEY_SLOTS = ["GEMINI_API_KEY_1", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY"];
 const FALLBACK_MODELS = ["gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
-const TEACHER_VOICE = {
-  Saka: { voice: "Charon", style: "tenang, hangat, dan jelas" },
-  Bibo: { voice: "Puck", style: "ceria, ringan, dan jelas" },
-  Qori: { voice: "Aoede", style: "lembut, hangat, dan jelas" },
+// Pilihan suara AI yang benar-benar bisa dipilih pengguna (sama dengan
+// Space): setiap id dipetakan ke suara bawaan Gemini TTS yang berbeda.
+const AI_VOICES = {
+  tenang: "Charon",
+  ceria: "Puck",
+  lembut: "Aoede",
+  tegas: "Kore",
+  semangat: "Fenrir",
+  ringan: "Leda",
 };
+// Suara bawaan tiap guru bila pengguna belum memilih sendiri.
+const TEACHER_VOICE = { Saka: "tenang", Bibo: "ceria", Qori: "lembut" };
+
+/**
+ * Teks yang dikirim ke model TTS HANYA teks materi, kata demi kata.
+ * Instruksi gaya ("bacakan teks berikut dengan suara guru yang…")
+ * TIDAK boleh ikut dikirim: model pernah membacakan instruksi itu
+ * keras-keras sebelum materi (laporan pengguna 2026-12-31).
+ * Karakter suara diatur lewat voiceName. Sebagai pertahanan
+ * tambahan, awalan instruksi lama dibuang sebelum dikirim.
+ */
+const LEAKED_INSTRUCTION =
+  /^\s*bacakan teks berikut dengan suara guru yang[^:.\n]*dalam bahasa indonesia,?\s*tanpa menambah atau mengurangi kata\s*[:.\-]?\s*/i;
+function ttsTranscript(text) {
+  return text.replace(LEAKED_INSTRUCTION, "").trim();
+}
 
 const LIMITS = {
   ipPerWindow: 30,
@@ -157,9 +178,14 @@ async function claimSlot(ip, store) {
   return { ok: true };
 }
 
-function cacheKey(teacher, text) {
-  const hash = createHash("sha256").update(`${teacher}\n${text}`).digest("hex").slice(0, 40);
-  return `pla:suara:cache:${hash}`;
+function cacheKey(teacher, text, voiceId) {
+  // Awalan v2 membuang rekaman lama yang mungkin berisi instruksi TTS
+  // yang ikut terbaca; pilihan suara ikut kunci agar tidak tertukar.
+  const hash = createHash("sha256")
+    .update(`${teacher}\n${voiceId ?? ""}\n${text}`)
+    .digest("hex")
+    .slice(0, 40);
+  return `pla:suara:cache-v2:${hash}`;
 }
 
 function rankTtsModels(ids) {
@@ -254,9 +280,10 @@ async function discoverModels(key) {
   return FALLBACK_MODELS;
 }
 
-async function synthesize(text, teacher, keys) {
-  const conf = TEACHER_VOICE[teacher] ?? TEACHER_VOICE.Saka;
-  const prompt = `Bacakan teks berikut dengan suara guru yang ${conf.style} dalam bahasa Indonesia, tanpa menambah atau mengurangi kata:\n\n${text}`;
+async function synthesize(text, teacher, keys, voiceId) {
+  const voiceName = AI_VOICES[voiceId ?? TEACHER_VOICE[teacher] ?? "tenang"];
+  const transcript = ttsTranscript(text);
+  if (!transcript) return { ok: false, status: 0 };
   let attempts = 0;
   let lastStatus = 0;
   for (const key of keys) {
@@ -272,10 +299,12 @@ async function synthesize(text, teacher, keys) {
           signal: controller.signal,
           headers: { "x-goog-api-key": key, "content-type": "application/json" },
           body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            // Hanya teks materi yang dikirim — tanpa kalimat instruksi
+            // apa pun, agar tidak ada yang bisa ikut terbaca.
+            contents: [{ role: "user", parts: [{ text: transcript }] }],
             generationConfig: {
               responseModalities: ["AUDIO"],
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: conf.voice } } },
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
             },
           }),
         });
@@ -356,7 +385,14 @@ export default async function handler(req, res) {
   // tidak pernah mencapai Gemini.
   const text = typeof body.text === "string" ? body.text.trim() : "";
   const teacher = typeof body.teacher === "string" ? body.teacher : "";
-  if (!text || text.length > MAX_TEXT || !(teacher in TEACHER_VOICE)) {
+  const voice = typeof body.voice === "string" ? body.voice : undefined;
+  if (
+    !text ||
+    text.length > MAX_TEXT ||
+    !(teacher in TEACHER_VOICE) ||
+    (voice !== undefined && !(voice in AI_VOICES)) ||
+    !ttsTranscript(text)
+  ) {
     return send(res, 400, { error: "bad_task" });
   }
 
@@ -366,7 +402,7 @@ export default async function handler(req, res) {
   // Cache dulu (bila penyimpanan bersama terpasang): materi yang sama
   // tidak membakar kuota/slot. Tanpa penyimpanan, cache IndexedDB
   // klien yang menahan dengar ulang.
-  const cKey = cacheKey(teacher, text);
+  const cKey = cacheKey(teacher, text, voice);
   const cachedRaw = store ? await redis(store, ["GET", cKey]) : null;
   if (typeof cachedRaw === "string" && cachedRaw) {
     try {
@@ -394,7 +430,7 @@ export default async function handler(req, res) {
     });
   }
 
-  const hasil = await synthesize(text, teacher, keys);
+  const hasil = await synthesize(text, teacher, keys, voice);
   if (!hasil.ok) {
     return send(res, 503, {
       error: "ai_unavailable",
@@ -412,4 +448,4 @@ export default async function handler(req, res) {
 }
 
 // Untuk pengujian lokal saja (tidak mengubah perilaku endpoint).
-export const _internals = { rankTtsModels, pcmToWav16k, wavToPcm, cacheKey, LIMITS, MEMORY_LIMITS, NOTICES };
+export const _internals = { rankTtsModels, pcmToWav16k, wavToPcm, cacheKey, ttsTranscript, AI_VOICES, LIMITS, MEMORY_LIMITS, NOTICES };

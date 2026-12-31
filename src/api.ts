@@ -300,6 +300,7 @@ export const api = {
   async synthesizeSpeech(args: {
     text: string;
     teacher: "Saka" | "Bibo" | "Qori";
+    voice?: "tenang" | "ceria" | "lembut" | "tegas" | "semangat" | "ringan";
   }): Promise<{
     source: "ai" | "batas" | "tidak-tersedia";
     notice: string;
