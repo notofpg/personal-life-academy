@@ -70,7 +70,7 @@ export function Chip(props: { label: string; active: boolean; onClick: () => voi
       type="button"
       aria-pressed={props.active}
       onClick={props.onClick}
-      className={`min-h-11 w-full whitespace-nowrap rounded-full border-2 px-2 py-2.5 text-center text-sm font-extrabold transition-colors ${
+      className={`min-h-11 w-full rounded-3xl border-2 px-3 py-2.5 text-center text-sm font-extrabold leading-snug transition-colors ${
         props.active
           ? "border-[var(--accent)] bg-[var(--accent)] text-white"
           : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"

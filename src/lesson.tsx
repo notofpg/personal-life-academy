@@ -543,6 +543,8 @@ export function LessonSession(props: {
   );
   const [askOpen, setAskOpen] = useState(false);
   const askRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [prog, setProg] = useState<LessonProgress>(props.existing ?? freshLessonProgress());
   const [explainText, setExplainText] = useState("");
   const [explainResult, setExplainResult] = useState<{ cls: string; feedback: string; mode: string; misconception?: string; followUp?: string } | null>(null);
@@ -572,12 +574,32 @@ export function LessonSession(props: {
   // ingat langkah asal supaya ada jalan kembali yang jelas.
   const [readReturn, setReadReturn] = useState<Step | null>(null);
 
-  // Setiap langkah baru mulai dari atas: tombol LANJUT ada di bawah, dan
-  // tanpa ini pemula mendarat di tengah langkah berikutnya dan mengira
-  // layarnya kosong/rusak.
+  // Setiap langkah baru mulai dari atas. Wadah yang benar-benar bergulir
+  // adalah div sesi ini (main overflow-hidden saat sesi), jadi menggulir
+  // main tidak berpengaruh dan pemula mendarat di tengah langkah baru
+  // tanpa judul/tombol lanjut (temuan audit 2026-12-31).
   useEffect(() => {
-    document.querySelector("main")?.scrollTo({ top: 0 });
+    scrollRef.current?.scrollTo({ top: 0 });
   }, [step, ajarPage]);
+
+  // Keyboard HP: batang bawah disembunyikan selagi mengetik agar tidak
+  // menutupi kolom/tombol, dan kolom yang diketuk digeser ke pandangan.
+  useEffect(() => {
+    const onFocus = (e: FocusEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT")) {
+        setKeyboardOpen(true);
+        window.setTimeout(() => t.scrollIntoView({ block: "center", behavior: "auto" }), 250);
+      }
+    };
+    const onBlur = () => setKeyboardOpen(false);
+    document.addEventListener("focusin", onFocus);
+    document.addEventListener("focusout", onBlur);
+    return () => {
+      document.removeEventListener("focusin", onFocus);
+      document.removeEventListener("focusout", onBlur);
+    };
+  }, []);
 
   const attempt = (prog.reviewCount ?? 0) + (prog.postponeCount ?? 0);
   const check1: CheckQ = deep
@@ -801,10 +823,19 @@ export function LessonSession(props: {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-     <div className="min-h-0 flex-1 overflow-y-auto pb-6">
-      <button type="button" onClick={props.onClose} className="mb-3 flex min-h-11 items-center gap-1.5 px-1 font-extrabold text-[var(--accent)]">
-        <ArrowLeft size={19} aria-hidden /> Kembali
-      </button>
+     <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto pb-6">
+      {/* Batang atas menempel: Kembali + posisi langkah selalu terlihat,
+          pemula tidak pernah terjebak di tengah halaman panjang. */}
+      <div className="sticky top-0 z-10 -mx-1 mb-3 flex items-center justify-between gap-3 bg-[var(--bg)]/95 px-1 py-1 backdrop-blur-sm">
+        <button type="button" onClick={props.onClose} className="flex min-h-11 items-center gap-1.5 px-1 font-extrabold text-[var(--accent)]">
+          <ArrowLeft size={19} aria-hidden /> Kembali
+        </button>
+        {!props.review && stepIdx >= 0 && (
+          <p className="text-sm font-extrabold text-[var(--dim)]">
+            {PHASES[phaseOf(step)]?.name} · langkah {stepIdx + 1} dari {stepOrder.length}
+          </p>
+        )}
+      </div>
 
       <div className="rounded-3xl px-4 py-3 text-white" style={{ background: meta.color }}>
         <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">{meta.name}</p>
@@ -922,38 +953,65 @@ export function LessonSession(props: {
         {step === "tujuan" && (
           <>
             <TeacherBubble teacher={meta.teacher} text={`Hari ini satu hal saja: ${lesson.goal}`} />
-            {props.profile && props.plan && (
-              <details className="rounded-3xl bg-[var(--surface-2)] px-5 py-3">
-                <summary className="font-display flex min-h-11 cursor-pointer items-center text-base font-bold">
-                  Kenapa pelajaran ini untuk hidupmu?
-                </summary>
-                <p className="pb-2 font-semibold leading-relaxed">
-                  {whyThisLesson({ profile: props.profile, plan: props.plan, lesson })}
-                </p>
-              </details>
-            )}
             {memoryNotes.length > 0 && (
-              <section aria-label="Yang guru ingat tentangmu" className="rounded-3xl border-2 border-dashed border-[var(--accent)] bg-[var(--surface)] p-5">
-                <h2 className="font-display text-lg font-bold">Yang kuingat tentangmu</h2>
-                <ul className="mt-2 list-disc space-y-1 pl-5 font-semibold">
-                  {memoryNotes.map((n, i) => (
-                    <li key={i}>{n}</li>
-                  ))}
-                </ul>
-              </section>
-            )}
-            <section aria-label="Cek awal" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
-              <h2 className="font-display text-lg font-bold">Sebelum kuajarkan, jawab dulu dengan bahasamu</h2>
-              <p className="mt-1 font-semibold">{lesson.explain.prompt}</p>
-              <p className="mt-1 text-sm font-bold text-[var(--dim)]">
-                Satu ketuk saja cukup — jawabanmu menentukan cara mengajarku. Belum tahu juga jawaban yang jujur.
+              <p className="rounded-3xl border-2 border-dashed border-[var(--accent)] bg-[var(--surface)] px-4 py-3 text-sm font-semibold leading-relaxed">
+                Yang kuingat: {memoryNotes[0]}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Pengetahuan awalmu">
-                <Chip label="Aku belum tahu" active={preCheck === "belum"} onClick={() => { setPreCheck("belum"); setPreFeedback("Baik, jujur belum tahu — itu titik mulai terbaik. Kita mulai benar-benar dari dasar: istilah dulu, lalu konsepnya pelan-pelan."); }} />
-                <Chip label="Pernah dengar, belum bisa" active={preCheck === "pernah"} onClick={() => { setPreCheck("pernah"); setPreFeedback("Sebagian sudah pernah kamu dengar. Kita mulai dari contoh nyata supaya yang pernah didengar jadi bisa dipakai, lalu konsepnya diluruskan."); }} />
-                <Chip label="Sudah bisa menjelaskan" active={preCheck === "bisa"} onClick={() => { setPreCheck("bisa"); setPreFeedback("Kamu merasa sudah bisa. Materi kubuka ringkas, lalu buktikan di cek tanpa petunjuk — buktinya dari sana, bukan dari pengakuan ini."); }} />
+            )}
+            {/* Satu keputusan saja di layar pertama pelajaran: pilih
+                pengetahuan awalmu, lalu tombol besar. Audit 2026-12-31:
+                versi lama menumpuk 9 pilihan (termasuk tombol ganda
+                "Aku belum tahu") dan tombol mulai di bawah lipatan. */}
+            <section aria-label="Cek awal" className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm">
+              <h2 className="font-display text-lg font-bold">Sebelum mulai, kamu sudah tahu ini?</h2>
+              <p className="mt-1 text-sm font-bold text-[var(--dim)]">
+                {lesson.explain.prompt}
+              </p>
+              <div className="mt-3 space-y-2" role="radiogroup" aria-label="Pengetahuan awalmu">
+                {([
+                  ["belum", "Aku belum tahu", "Baik, jujur belum tahu — titik mulai terbaik. Kita mulai dari dasar, pelan-pelan."],
+                  ["pernah", "Pernah dengar, belum bisa", "Kita mulai dari contoh nyata, lalu konsepnya diluruskan."],
+                  ["bisa", "Sudah bisa menjelaskan", "Materi kubuka ringkas, lalu buktikan di cek tanpa petunjuk."],
+                ] as const).map(([v, label, fb]) => (
+                  <button
+                    key={v}
+                    type="button"
+                    role="radio"
+                    aria-checked={preCheck === v}
+                    onClick={() => { setPreCheck(v); setPreFeedback(fb); }}
+                    className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-3xl border-2 px-4 py-3 text-left font-display text-base font-bold ${
+                      preCheck === v
+                        ? "border-[var(--accent)] bg-[var(--surface-2)]"
+                        : "border-[var(--border)] bg-[var(--surface)]"
+                    }`}
+                  >
+                    {label}
+                    {preCheck === v && <Check size={20} aria-hidden className="shrink-0 text-[var(--accent)]" />}
+                  </button>
+                ))}
               </div>
-              <label className="mt-3 block">
+              {preFeedback && (
+                <p role="status" className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-semibold">{preFeedback}</p>
+              )}
+            </section>
+            <BigButton
+              color={meta.color}
+              edge={meta.edge}
+              disabled={!preCheck}
+              onClick={() => { setAjarPage(0); setStep(mode === "standar" ? "ajar" : "video"); }}
+            >
+              {!preCheck
+                ? "PILIH SATU DI ATAS DULU"
+                : mode === "standar"
+                  ? "MULAI BELAJAR"
+                  : "MULAI: NONTON VIDEO TOPIK"}
+            </BigButton>
+            {/* Opsional semua di bawah tombol utama, tidak menghalangi. */}
+            <details className="rounded-3xl bg-[var(--surface)] px-4 py-2 shadow-sm">
+              <summary className="font-display flex min-h-11 cursor-pointer items-center text-base font-bold">
+                Mau tulis jawabanmu sendiri? (opsional)
+              </summary>
+              <label className="mt-1 block pb-2">
                 <span className="sr-only">Jawaban awalmu sebelum diajarkan</span>
                 <textarea
                   aria-label="Jawaban awalmu sebelum diajarkan"
@@ -965,95 +1023,53 @@ export function LessonSession(props: {
                   className="w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] p-4 font-semibold"
                 />
               </label>
-              {preFeedback && (
-                <p role="status" className="mt-3 rounded-2xl bg-[var(--surface-2)] px-4 py-3 font-semibold">{preFeedback}</p>
-              )}
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  disabled={!preText.trim()}
-                  onClick={() => {
-                    const r = localRubric(lesson, preText.trim());
-                    const lvl = r.classification === "bukti-sementara" ? "bisa" : r.classification === "paham-tapi-kurang-tepat" ? "pernah" : "belum";
-                    setPreCheck(lvl);
-                    setPreFeedback(
-                      lvl === "bisa"
-                        ? `Jawaban awalmu sudah menyentuh inti (${r.feedback}) Materi kubuka ringkas, lalu buktikan di cek tanpa petunjuk dan dialog lanjutan.`
-                        : lvl === "pernah"
-                          ? `Sebagian sudah kamu pegang. ${r.misconception} Kita mulai dari contoh nyata supaya yang pernah kamu dengar jadi bisa dipakai, lalu konsepnya diluruskan.`
-                          : `Belum menyentuh inti, dan itu titik mulai yang jelas. ${r.misconception} Kita mulai benar-benar dari dasar: istilah dulu, lalu konsepnya pelan-pelan. Tidak ada yang dianggap sudah kamu kuasai.`,
-                    );
-                  }}
-                  className="btn-chunky font-display min-h-11 rounded-3xl px-4 py-3 font-bold text-white disabled:opacity-50"
-                  style={{ background: meta.color, ["--btn-edge" as string]: meta.edge }}
-                >
-                  KIRIM JAWABAN AWAL
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPreCheck("belum");
-                    setPreFeedback("Baik, jujur belum tahu — itu titik mulai terbaik. Kita mulai benar-benar dari dasar: istilah dulu, lalu konsepnya pelan-pelan.");
-                  }}
-                  className="font-display min-h-11 rounded-3xl border-2 border-[var(--border)] px-4 py-3 font-bold text-[var(--dim)]"
-                >
-                  Aku belum tahu
-                </button>
-              </div>
-            </section>
-            <details className="rounded-3xl bg-[var(--surface)] px-5 py-3 shadow-sm">
-              <summary className="font-display flex min-h-11 cursor-pointer items-center text-base font-bold">
-                Ukuran sesimu hari ini: {props.stepInfo.estimateLabel} ({props.stepInfo.sizeLabel}) — kenapa segini?
-              </summary>
-              <ul className="list-disc space-y-1 pb-2 pl-5 font-semibold">
-                {props.stepInfo.reasons.map((r, i) => (
-                  <li key={i}>{r}</li>
-                ))}
-                <li>{props.stepInfo.windowLabel}</li>
-                <li>Alur sesi {props.stepInfo.estimateLabel}: {props.stepInfo.flowLabel}.</li>
-              </ul>
+              <button
+                type="button"
+                disabled={!preText.trim()}
+                onClick={() => {
+                  const r = localRubric(lesson, preText.trim());
+                  const lvl = r.classification === "bukti-sementara" ? "bisa" : r.classification === "paham-tapi-kurang-tepat" ? "pernah" : "belum";
+                  setPreCheck(lvl);
+                  setPreFeedback(r.feedback);
+                }}
+                className="btn-chunky font-display mb-3 min-h-11 w-full rounded-3xl px-4 py-3 font-bold text-white disabled:opacity-50"
+                style={{ background: meta.color, ["--btn-edge" as string]: meta.edge }}
+              >
+                KIRIM JAWABAN AWAL
+              </button>
             </details>
-            {mode === "standar" && (
-              <>
-                <details className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
-                  <summary className="font-display min-h-11 cursor-pointer text-base font-bold">
-                    Video {meta.teacher} (opsional, +±1 menit di luar janji sesi)
-                  </summary>
-                  <div className="mt-3">
-                    <TeacherStage teacher={meta.teacher} title={lesson.title} lines={stageLines} personalLines={[Boolean(nameCall), Boolean(props.profile && props.plan), true, false]} color={meta.color} edge={meta.edge} />
-                  </div>
-                </details>
-                {video && (
-                  <details className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
-                    <summary className="font-display min-h-11 cursor-pointer text-base font-bold">
-                      Video topik {video.duration} (opsional, di luar janji sesi)
-                    </summary>
-                    <p className="mb-3 mt-2 font-semibold">
-                      Dari {video.channel}: “{video.title}”. {video.why} Menonton tidak dihitung bukti; materinya tetap lengkap tanpa video.
-                    </p>
-                    <VideoCard video={video} color={meta.color} />
-                  </details>
-                )}
-              </>
+            {props.profile && props.plan && (
+              <details className="rounded-3xl bg-[var(--surface-2)] px-4 py-2">
+                <summary className="font-display flex min-h-11 cursor-pointer items-center text-base font-bold">
+                  Kenapa pelajaran ini untuk hidupmu?
+                </summary>
+                <p className="pb-3 font-semibold leading-relaxed">
+                  {whyThisLesson({ profile: props.profile, plan: props.plan, lesson })}
+                </p>
+              </details>
             )}
-            <BigButton
-              color={meta.color}
-              edge={meta.edge}
-              disabled={!preCheck}
-              onClick={() => { setAjarPage(0); setStep(mode === "standar" ? "ajar" : "video"); }}
+            {mode === "standar" && video && (
+              <details className="rounded-3xl bg-[var(--surface)] px-4 py-2 shadow-sm">
+                <summary className="font-display flex min-h-11 cursor-pointer items-center text-base font-bold">
+                  Video topik {video.duration} (opsional)
+                </summary>
+                <p className="mb-3 mt-1 font-semibold">
+                  Dari {video.channel}: “{video.title}”. {video.why} Menonton tidak dihitung bukti.
+                </p>
+                <div className="pb-3">
+                  <VideoCard video={video} color={meta.color} />
+                </div>
+              </details>
+            )}
+            <button
+              type="button"
+              onClick={() => finish({ check: "skip", check2: "skip", explainClass: "skip", practice: "dilewati" })}
+              className="mx-auto flex min-h-11 items-center px-3 text-sm font-extrabold text-[var(--dim)] underline"
             >
-              {!preCheck
-                ? "PILIH CEK AWAL DULU DI ATAS"
-                : mode === "standar"
-                  ? "MULAI BELAJAR"
-                  : "MULAI: NONTON VIDEO TOPIK"}
-            </BigButton>
-            <GhostButton onClick={() => finish({ check: "skip", check2: "skip", explainClass: "skip", practice: "dilewati" })}>
               Lewati pelajaran ini (tanpa bukti)
-            </GhostButton>
+            </button>
           </>
         )}
-
 
         {step === "video" && !video && (
           <>
@@ -1099,7 +1115,6 @@ export function LessonSession(props: {
                 <ArrowLeft size={20} aria-hidden /> Kembali ke langkahmu: {STEP_LABEL[readReturn] ?? readReturn}
               </button>
             )}
-            <ReadAloud teacher={meta.teacher} segments={readSegments} color={meta.color} edge={meta.edge} />
             <div className="flex items-center justify-between" aria-label={`Materi bagian ${ajarPage + 1} dari ${lengkap ? 3 : 2}`}>
               <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--dim)]">
                 Materi · bagian {ajarPage + 1} dari {lengkap ? 3 : 2}
@@ -1135,9 +1150,11 @@ export function LessonSession(props: {
                   ))}
                 </section>
                 {deep && (
-                  <section aria-label="Istilah kunci" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
-                    <h2 className="font-display text-lg font-bold">Istilah kunci</h2>
-                    <dl className="mt-2 space-y-2">
+                  <details className="rounded-3xl bg-[var(--surface)] px-5 py-2 shadow-sm">
+                    <summary className="font-display flex min-h-11 cursor-pointer items-center text-base font-bold">
+                      Istilah kunci (ketuk bila ada kata asing)
+                    </summary>
+                    <dl className="mt-1 space-y-2 pb-3">
                       {deep.terms.map(([term, def]) => (
                         <div key={term}>
                           <dt className="font-display font-bold">{term}</dt>
@@ -1145,7 +1162,7 @@ export function LessonSession(props: {
                         </div>
                       ))}
                     </dl>
-                  </section>
+                  </details>
                 )}
               </>
             )}
@@ -1213,8 +1230,9 @@ export function LessonSession(props: {
               </>
             )}
 
+            <ReadAloud teacher={meta.teacher} segments={readSegments} color={meta.color} edge={meta.edge} />
             {ajarPage < (lengkap ? 2 : 1) ? (
-              <BigButton color={meta.color} edge={meta.edge} onClick={() => { setAjarPage(ajarPage + 1); document.querySelector("main")?.scrollTo({ top: 0 }); }}>
+              <BigButton color={meta.color} edge={meta.edge} onClick={() => setAjarPage(ajarPage + 1)}>
                 {ajarPage === 0 ? "LANJUT: CARA & CONTOH" : "LANJUT: KASUS & RINGKASAN"}
               </BigButton>
             ) : (
@@ -1945,7 +1963,7 @@ export function LessonSession(props: {
       )}
 
      </div>
-      {step !== "selesai" && step !== "ulangan-selesai" && step !== "tunda-selesai" && (
+      {!keyboardOpen && step !== "selesai" && step !== "ulangan-selesai" && step !== "tunda-selesai" && (
         <div className="pb-safe -mx-4 flex shrink-0 gap-2.5 border-t-2 border-[var(--border)] bg-[var(--surface)] px-4 pt-2 sm:-mx-6 sm:px-6">
           <button
             type="button"

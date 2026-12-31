@@ -649,7 +649,7 @@ function aiVoiceLabel(player: SpeechPlayer, teacher: string): string {
   if (player.loading) return `Menyiapkan suara AI ${teacher}…`;
   if (player.aiActive) return `Suara AI ${teacher} membacakan materi.`;
   if (player.aiNotice) return `Suara AI belum bisa: ${player.aiNotice}. Cadangan suara perangkat yang bunyi.`;
-  return `Suara AI ${teacher} dicoba dulu; bila belum aktif, cadangan suara perangkat yang bunyi.`;
+  return `Suara: AI ${teacher} dicoba dulu, cadangan suara HP bila belum aktif.`;
 }
 
 function aiVoiceDetail(player: SpeechPlayer, teacher: string): string {
@@ -888,7 +888,7 @@ export function ReadAloud(props: {
   return (
     <section
       aria-label="Mode baca: bacakan materi pelajaran"
-      className="rounded-3xl border-2 border-[var(--accent)] bg-[var(--surface)] p-5 shadow-sm"
+      className="rounded-3xl border-2 border-[var(--accent)] bg-[var(--surface)] p-4 shadow-sm"
     >
       <div className="flex items-start gap-3">
         <span
@@ -899,18 +899,14 @@ export function ReadAloud(props: {
           <Volume2 size={22} aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-lg font-bold leading-tight">Mode baca — dengarkan materinya</h2>
+          <h2 className="font-display text-lg font-bold leading-tight">Dengarkan materinya</h2>
           <p className="text-sm font-bold text-[var(--dim)]">
-            {props.teacher} membacakan seluruh materi; bagian yang sedang dibaca tersorot.
+            {props.teacher} membacakan materi pelajaran ini. Boleh juga dibaca sendiri.
           </p>
         </div>
       </div>
 
-      <div className="mt-3">
-        <VoiceControls player={player} teacher={props.teacher} />
-      </div>
-
-      <div className="mt-4 flex flex-wrap items-center gap-2.5">
+      <div className="mt-3 flex flex-wrap items-center gap-2.5">
         <button
           type="button"
           onClick={player.playing ? player.pause : player.play}
@@ -1003,7 +999,15 @@ export function ReadAloud(props: {
         })}
       </div>
       )}
-      <p className="mt-3 text-xs font-bold text-[var(--dim)]">
+      <details className="mt-3">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-extrabold text-[var(--accent)]">
+          Pengaturan suara &amp; coba dengar
+        </summary>
+        <div className="mt-1">
+          <VoiceControls player={player} teacher={props.teacher} />
+        </div>
+      </details>
+      <p className="mt-2 text-xs font-bold text-[var(--dim)]">
         Soal pilihan ganda tidak dibacakan otomatis — itu bagianmu membaca dan berpikir sendiri.
       </p>
     </section>
