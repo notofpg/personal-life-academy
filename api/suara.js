@@ -7,23 +7,27 @@
 //   karakter per potongan). Baris personal (nama, kondisi, hambatan,
 //   tujuan) tidak pernah sampai ke sini: klien membacakannya dengan
 //   suara perangkat.
-// - Rate limit penyimpanan bersama (Upstash Redis REST) per IP + global,
-//   slot diambil SEBELUM Gemini dipanggil, FAIL-CLOSED: bila key atau
-//   penyimpanan pembatas belum dipasang/gagal, Gemini tidak dipanggil
-//   dan aplikasi memakai suara perangkat berlabel jujur.
-// - Cache audio di penyimpanan bersama (hash teks+guru, 30 hari):
-//   mendengar ulang materi yang sama tidak membakar kuota. Klien juga
-//   menyimpan rekaman di IndexedDB perangkatnya.
+// - Rate limit utama penyimpanan bersama (Upstash Redis REST) per IP +
+//   global, slot diambil SEBELUM Gemini dipanggil. Bila penyimpanan
+//   bersama belum dipasang, penjaga cadangan memori instans
+//   (api/_penjaga.js) bekerja dengan batas jauh lebih ketat (per
+//   instans, bukan global sejati). Bila penyimpanan terpasang tapi
+//   gagal, FAIL-CLOSED: suara perangkat berlabel jujur yang dipakai.
+// - Cache audio di penyimpanan bersama (hash teks+guru, 30 hari) bila
+//   terpasang; tanpa itu klien tetap menyimpan rekaman di IndexedDB
+//   perangkatnya, jadi dengar ulang tidak membakar kuota.
 // - Model TTS ditemukan dari daftar model nyata untuk key itu
 //   (flash-lite/flash didahulukan, pro dihindari karena tidak gratis),
 //   pola yang sama dengan aplikasi Belajar Psikologi.
 //
 // Environment yang dibutuhkan (Vercel > Settings > Environment Variables):
 // - GEMINI_API_KEY_1
-// - UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
-//   (nama lama Vercel KV juga diterima: KV_REST_API_URL + KV_REST_API_TOKEN)
+// - UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN (opsional tapi
+//   disarankan; nama lama Vercel KV juga diterima: KV_REST_API_URL +
+//   KV_REST_API_TOKEN)
 
 import { createHash, createHmac } from "node:crypto";
+import { claimMemorySlot } from "./_penjaga.js";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 const KEY_SLOTS = ["GEMINI_API_KEY_1", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY"];
@@ -39,6 +43,17 @@ const LIMITS = {
   ipPerDay: 240,
   globalPerWindow: 80,
   globalPerDay: 600,
+  windowSec: 600,
+  daySec: 86_400,
+};
+// Batas penjaga cadangan memori instans (tanpa Upstash), lebih ketat
+// dari LIMITS penyimpanan bersama. Cache klien (IndexedDB) membuat
+// dengar ulang materi yang sama tidak sampai ke endpoint ini.
+const MEMORY_LIMITS = {
+  ipPerWindow: 20,
+  ipPerDay: 120,
+  globalPerWindow: 40,
+  globalPerDay: 300,
   windowSec: 600,
   daySec: 86_400,
 };
@@ -112,6 +127,10 @@ return counts
 `;
 
 async function claimSlot(ip, store) {
+  if (!store) {
+    const secret = (process.env.PLA_RATE_LIMIT_SALT ?? "").trim() || ownerKeys()[0] || "";
+    return claimMemorySlot("pla:suara", ip, secret, MEMORY_LIMITS);
+  }
   const nowSec = Math.floor(Date.now() / 1000);
   const windowBucket = Math.floor(nowSec / LIMITS.windowSec);
   const dayBucket = Math.floor(nowSec / LIMITS.daySec);
@@ -302,7 +321,11 @@ export default async function handler(req, res) {
   const store = storeConfig();
   if (req.method === "GET") {
     // Status jujur tanpa membocorkan slot/nilai kunci apa pun.
-    return send(res, 200, { configured: keys.length > 0, protected: store !== null });
+    return send(res, 200, {
+      configured: keys.length > 0,
+      protected: true,
+      guard: store !== null ? "shared" : "memory",
+    });
   }
   if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
 
@@ -340,17 +363,11 @@ export default async function handler(req, res) {
   if (keys.length === 0) {
     return send(res, 503, { error: "ai_unavailable", reason: "ai_not_configured", notice: NOTICES.notConfigured });
   }
-  if (!store) {
-    return send(res, 503, {
-      error: "ai_unavailable",
-      reason: "rate_limit_store_unavailable",
-      notice: NOTICES.storeUnavailable,
-    });
-  }
-
-  // Cache dulu: materi yang sama tidak membakar kuota/slot.
+  // Cache dulu (bila penyimpanan bersama terpasang): materi yang sama
+  // tidak membakar kuota/slot. Tanpa penyimpanan, cache IndexedDB
+  // klien yang menahan dengar ulang.
   const cKey = cacheKey(teacher, text);
-  const cachedRaw = await redis(store, ["GET", cKey]);
+  const cachedRaw = store ? await redis(store, ["GET", cKey]) : null;
   if (typeof cachedRaw === "string" && cachedRaw) {
     try {
       const cached = JSON.parse(cachedRaw);
@@ -387,7 +404,7 @@ export default async function handler(req, res) {
   }
 
   const payload = { audioBase64: hasil.audioBase64, mimeType: hasil.mimeType };
-  if (JSON.stringify(payload).length <= CACHE_MAX_CHARS) {
+  if (store && JSON.stringify(payload).length <= CACHE_MAX_CHARS) {
     // Best effort: cache gagal tidak menggagalkan suara sesi ini.
     await redis(store, ["SET", cKey, JSON.stringify(payload), "EX", String(CACHE_TTL_SEC)]);
   }
@@ -395,4 +412,4 @@ export default async function handler(req, res) {
 }
 
 // Untuk pengujian lokal saja (tidak mengubah perilaku endpoint).
-export const _internals = { rankTtsModels, pcmToWav16k, wavToPcm, cacheKey, LIMITS, NOTICES };
+export const _internals = { rankTtsModels, pcmToWav16k, wavToPcm, cacheKey, LIMITS, MEMORY_LIMITS, NOTICES };

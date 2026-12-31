@@ -4,12 +4,15 @@
 // - Bukan proxy Gemini bebas: hanya empat tugas guru aplikasi ini, prompt
 //   dibangun di server, jenis tugas/mode divalidasi, masukan kosong atau
 //   melebihi batas DITOLAK (bukan dipotong diam-diam), ukuran body dibatasi.
-// - Rate limit berbasis PENYIMPANAN BERSAMA (Upstash Redis REST), bukan
-//   memori per instans: batas per IP dan batas global sama-sama berlaku di
-//   semua instans serverless, dan slot diambil SEBELUM Gemini dipanggil.
-// - FAIL-CLOSED: bila penyimpanan pembatas belum dikonfigurasi atau gagal,
-//   Gemini TIDAK dipanggil. Endpoint menjawab 503 jujur dan aplikasi
-//   memakai fallback lokal berlabel. Tidak ada jalur "tanpa perlindungan".
+// - Rate limit utama berbasis PENYIMPANAN BERSAMA (Upstash Redis REST):
+//   batas per IP dan batas global berlaku di semua instans serverless,
+//   slot diambil SEBELUM Gemini dipanggil.
+// - Bila penyimpanan bersama BELUM dipasang, penjaga cadangan memori
+//   instans (api/_penjaga.js) yang bekerja dengan batas jauh lebih
+//   ketat. Jujur: batas cadangan per instans, bukan global sejati.
+//   Bila penyimpanan bersama sudah dipasang tetapi GAGAL dihubungi,
+//   tetap FAIL-CLOSED (503 jujur, fallback lokal berlabel) supaya
+//   perlindungan yang sudah ada tidak diam-diam melemah.
 // - Teks pengguna diperlakukan sebagai data: dibersihkan, dibungkus
 //   penanda, dan aturan guru melarang isi penanda mengubah peran/aturan.
 // - Keluaran AI divalidasi (skema, panjang, pola rahasia) sebelum keluar.
@@ -19,12 +22,15 @@
 //
 // Environment yang dibutuhkan (Vercel > Settings > Environment Variables):
 // - GEMINI_API_KEY_1 (2/3 dan GEMINI_API_KEY tunggal juga diterima)
-// - UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
-//   (nama lama Vercel KV juga diterima: KV_REST_API_URL + KV_REST_API_TOKEN)
+// - UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN (opsional tapi
+//   disarankan; tanpa ini penjaga memori instans yang lebih ketat yang
+//   bekerja. Nama lama Vercel KV juga diterima: KV_REST_API_URL +
+//   KV_REST_API_TOKEN)
 // - PLA_RATE_LIMIT_SALT (opsional; bawaan memakai token penyimpanan
 //   sebagai kunci HMAC untuk meng-hash IP)
 
 import { createHmac } from "node:crypto";
+import { claimMemorySlot } from "./_penjaga.js";
 
 const BASE = "https://generativelanguage.googleapis.com/v1beta";
 const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash-lite"];
@@ -36,6 +42,17 @@ const LIMITS = {
   globalPerWindow: 20,
   globalPerDay: 150,
   windowSec: 600, // 10 menit
+  daySec: 86_400,
+};
+// Batas penjaga cadangan memori instans (tanpa Upstash): sengaja jauh
+// lebih ketat dari LIMITS penyimpanan bersama karena tiap instans
+// serverless menghitung sendiri-sendiri.
+const MEMORY_LIMITS = {
+  ipPerWindow: 4,
+  ipPerDay: 40,
+  globalPerWindow: 8,
+  globalPerDay: 60,
+  windowSec: 600,
   daySec: 86_400,
 };
 const MAX_BODY_BYTES = 16_384;
@@ -95,7 +112,11 @@ return counts
  */
 async function claimSlot(ip) {
   const store = storeConfig();
-  if (!store) return { ok: false, storeDown: true };
+  if (!store) {
+    // Upstash belum dipasang: penjaga memori instans yang lebih ketat.
+    const secret = (process.env.PLA_RATE_LIMIT_SALT ?? "").trim() || ownerKeys()[0] || "";
+    return claimMemorySlot("pla:guru", ip, secret, MEMORY_LIMITS);
+  }
   const nowSec = Math.floor(Date.now() / 1000);
   const windowBucket = Math.floor(nowSec / LIMITS.windowSec);
   const dayBucket = Math.floor(nowSec / LIMITS.daySec);
@@ -333,7 +354,13 @@ export default async function handler(req, res) {
   const keys = ownerKeys();
   if (req.method === "GET") {
     // Status jujur tanpa membocorkan slot/nilai kunci apa pun.
-    return send(res, 200, { configured: keys.length > 0, protected: storeConfig() !== null });
+    // protected: penjaga batas aktif (penyimpanan bersama bila terpasang,
+    // kalau belum, penjaga memori instans yang lebih ketat).
+    return send(res, 200, {
+      configured: keys.length > 0,
+      protected: true,
+      guard: storeConfig() !== null ? "shared" : "memory",
+    });
   }
   if (req.method !== "POST") return send(res, 405, { error: "method_not_allowed" });
 
@@ -370,8 +397,8 @@ export default async function handler(req, res) {
     return send(res, 503, { error: "ai_unavailable", reason: "ai_not_configured", notice: NOTICES.aiUnavailable });
   }
 
-  // Slot dari penyimpanan bersama SEBELUM Gemini dipanggil. Batas tercapai
-  // -> 429; penyimpanan tidak tersedia/gagal -> fail-closed 503.
+  // Slot penjaga batas SEBELUM Gemini dipanggil. Batas tercapai -> 429;
+  // penyimpanan bersama terpasang tapi gagal -> fail-closed 503.
   const ip = String(req.headers["x-forwarded-for"] ?? req.headers["x-real-ip"] ?? "unknown")
     .split(",")[0]
     .trim() || "unknown";
@@ -413,4 +440,4 @@ export default async function handler(req, res) {
 }
 
 // Untuk pengujian lokal saja (tidak mengubah perilaku endpoint).
-export const _internals = { buildTask, claimSlot, LIMITS, MAX_BODY_BYTES, NOTICES };
+export const _internals = { buildTask, claimSlot, LIMITS, MEMORY_LIMITS, MAX_BODY_BYTES, NOTICES };
