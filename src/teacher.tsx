@@ -667,7 +667,7 @@ function VoiceControls(props: { player: SpeechPlayer; teacher: string }) {
         {aiVoiceLabel(player, props.teacher)}
       </p>
       <details>
-        <summary className="flex min-h-11 cursor-pointer items-center text-xs font-extrabold text-[var(--accent)]">
+        <summary className="flex min-h-11 cursor-pointer items-center text-xs font-extrabold text-[var(--accent-ink)]">
           Tentang suara ini
         </summary>
         <p className="text-xs font-bold leading-relaxed text-[var(--dim)]">
@@ -697,7 +697,7 @@ function VoiceControls(props: { player: SpeechPlayer; teacher: string }) {
           type="button"
           onClick={player.previewVoice}
           disabled={player.loading}
-          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-[var(--accent)] px-3.5 py-2 font-extrabold text-[var(--accent)] disabled:opacity-60"
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-[var(--accent)] px-3.5 py-2 font-extrabold text-[var(--accent-ink)] disabled:opacity-60"
         >
           <Volume2 size={18} aria-hidden /> {player.loading ? "Menyiapkan…" : "Coba dengar"}
         </button>
@@ -745,7 +745,7 @@ export function TeacherStage(props: {
         className="relative px-5 pb-4 pt-5 text-white"
         style={{ background: `linear-gradient(150deg, ${props.color}, ${props.edge})` }}
       >
-        <p className="text-xs font-extrabold uppercase tracking-wide opacity-85">
+        <p className="text-xs font-extrabold uppercase tracking-wide">
           {props.teacher} · gurumu
         </p>
         <div className="mt-3 flex items-center gap-4">
@@ -769,7 +769,7 @@ export function TeacherStage(props: {
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="font-display text-xl font-bold leading-tight">{props.title}</h2>
-            <p className="mt-1 text-sm font-bold opacity-90">
+            <p className="mt-1 text-sm font-bold">
               {props.teacher} mengajarimu langsung: dengarkan dulu, baru kita praktik.
             </p>
           </div>
@@ -779,7 +779,7 @@ export function TeacherStage(props: {
           aria-live="polite"
           className="mt-3 min-h-16 rounded-3xl rounded-tl-md bg-white/95 p-4 text-[var(--text)] shadow"
         >
-          <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--accent)]">
+          <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--accent-ink)]">
             {props.teacher} berkata{player.idx >= 0 ? ` · ${player.idx + 1}/${props.lines.length}` : ""}
           </p>
           <p className="mt-1 font-semibold leading-relaxed">
@@ -801,7 +801,7 @@ export function TeacherStage(props: {
                   ? `Lanjutkan video ${props.teacher}`
                   : `Putar video ${props.teacher}`
             }
-            className="btn-chunky flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-[var(--accent)] shadow-lg"
+            className="btn-chunky flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-[var(--accent-ink)] shadow-lg"
             style={{ ["--btn-edge" as string]: "rgba(0,0,0,0.35)" }}
           >
             {player.playing ? <Pause size={28} aria-hidden /> : <Play size={28} aria-hidden fill="currentColor" />}
@@ -817,7 +817,7 @@ export function TeacherStage(props: {
             >
               <div className="h-full rounded-full bg-white transition-all" style={{ width: `${progress}%` }} />
             </div>
-            <p className="mt-1.5 text-xs font-extrabold opacity-90">
+            <p className="mt-1.5 text-xs font-extrabold">
               {player.finished
                 ? "Video selesai — lanjut ke bawah"
                 : player.loading
@@ -956,7 +956,7 @@ export function ReadAloud(props: {
 
       {!showText && currentSeg && (
         <div aria-live="polite" className="mt-3 rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface-2)] px-4 py-3">
-          <span className="font-display block text-sm font-bold" style={{ color: props.color }}>
+          <span className="font-display block text-sm font-bold text-[var(--accent-ink)]">
             {currentSeg.heading}
             {player.playing ? " · sedang dibaca" : ""}
           </span>
@@ -967,7 +967,7 @@ export function ReadAloud(props: {
         type="button"
         aria-expanded={showText}
         onClick={() => setShowText(!showText)}
-        className="mt-3 flex min-h-11 items-center font-extrabold text-[var(--accent)]"
+        className="mt-3 flex min-h-11 items-center font-extrabold text-[var(--accent-ink)]"
       >
         {showText ? "Sembunyikan teks bacaan" : `Lihat teks bacaan (${props.segments.length} bagian)`}
       </button>
@@ -989,7 +989,7 @@ export function ReadAloud(props: {
                   : "border-transparent bg-[var(--surface-2)]/50"
               }`}
             >
-              <span className="font-display block text-sm font-bold" style={{ color: props.color }}>
+              <span className="font-display block text-sm font-bold text-[var(--accent-ink)]">
                 {seg.heading}
                 {active && player.playing ? " · sedang dibaca" : ""}
               </span>
@@ -1000,7 +1000,7 @@ export function ReadAloud(props: {
       </div>
       )}
       <details className="mt-3">
-        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-extrabold text-[var(--accent)]">
+        <summary className="flex min-h-11 cursor-pointer items-center text-sm font-extrabold text-[var(--accent-ink)]">
           Pengaturan suara &amp; coba dengar
         </summary>
         <div className="mt-1">

@@ -6,8 +6,10 @@ pendamping (Saka, Bibo, Qori), praktik nyata, refleksi, rencana
 jika–maka, ulangan berjeda, dan bukti perubahan berjenjang tanpa
 progres palsu (tanpa XP, tanpa streak yang menghukum).
 
-**Versi 1.9.2** (label versi juga tampil di tab Bukti dalam aplikasi).
+**Versi 1.9.3** (label versi juga tampil di tab Bukti dalam aplikasi).
 Live di https://personal-life-academy.vercel.app
+
+Versi 1.9.3: sinkron dari Space hasil masukan pengguna di HP (tabrakan warna teks diperbaiki, alur satu jalan berurutan Bab 1 sampai akhir tanpa lompat, onboarding bisa memilih lebih dari satu masalah/hambatan dan dipakai untuk personalisasi); Space, repo, dan website satu versi.
 
 Versi 1.9.2: sinkron dari Space hasil audit pemula di HP lemah atas 1.9.1 (tampilan, alur pelajaran, tata letak, dan suara dirapikan); Space, repo, dan website satu versi.
 

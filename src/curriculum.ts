@@ -34,7 +34,7 @@ export const PATH_META: PathMeta[] = [
     short: "Mulai dari langkah 2 menit, pulih tanpa menghukum diri",
     faculty: "Psikologi & Pemahaman Diri",
     teacher: "Saka",
-    color: "#0284c7",
+    color: "#0369a1",
     edge: "#0c4a6e",
   },
   {
@@ -52,7 +52,7 @@ export const PATH_META: PathMeta[] = [
     short: "Membuka, menjaga, dan menutup percakapan dengan tenang",
     faculty: "Komunikasi & Kecerdasan Sosial",
     teacher: "Bibo",
-    color: "#ea580c",
+    color: "#c2410c",
     edge: "#7c2d12",
     reference: { label: "Latihan lebih dalam: Belajar Public Speaking", url: "https://belajar-public-speaking-id.vercel.app" },
   },

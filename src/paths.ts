@@ -68,7 +68,7 @@ export const PATHS: Path[] = [
     id: "penundaan",
     name: "Mengendalikan Diri & Kebiasaan",
     short: "Mulai dari langkah 2 menit, pulih tanpa menghukum diri — termasuk kebiasaan pribadi yang ingin dikurangi, tanpa malu",
-    color: "#0284c7",
+    color: "#0369a1",
     edge: "#0c4a6e",
     stages: [
       {
@@ -109,7 +109,7 @@ export const PATHS: Path[] = [
     id: "komunikasi",
     name: "Berani Ngobrol",
     short: "Berani membuka dan menjaga percakapan, dari yang paling ringan",
-    color: "#ea580c",
+    color: "#c2410c",
     edge: "#7c2d12",
     reference: { label: "Latihan lebih dalam: Belajar Public Speaking", url: "https://belajar-public-speaking-id.vercel.app" },
     stages: [

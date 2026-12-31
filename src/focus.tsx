@@ -10,7 +10,7 @@ import { useMemo, useState } from "react";
 import { Check, ChevronDown, ExternalLink, RotateCcw } from "lucide-react";
 import { lessonsOf, pathMeta } from "./curriculum";
 import { deepOf, shuffledOptions, type CheckQ } from "./deep";
-import { OBSTACLE_LABEL, type Plan, type Profile, type ProfilePathId } from "./plan";
+import { OBSTACLE_LABEL, obstacleList, type Plan, type Profile, type ProfilePathId } from "./plan";
 import { sessionPlan } from "./session";
 import { BigButton, Chip, GhostButton, TeacherBubble } from "./ui";
 import { ReadAloud, TeacherStage } from "./teacher";
@@ -740,8 +740,10 @@ export function focusTarget(args: {
     ? ` Ini langkah menuju tujuan 30 harimu: “${profile.goal30}”.`
     : "";
   return {
-    target: `${base} ${obstacleAdj[profile.obstacle]}${sleepNote}`,
-    why: `Minggu ${week} jalur ${pathMeta(profile.hardest).name} · hambatan utamamu ${OBSTACLE_LABEL[profile.obstacle]} · sesi ${heavy ? "ringkas ±4–5" : plan.sessionMinutes} menit${heavy ? " (hari berat)" : ""}.${abilityNote}${yesterdayNote}${goalNote}`,
+    // Semua hambatan terpilih menyesuaikan target (maksimal 3), bukan
+    // hanya hambatan pertama.
+    target: `${base} ${obstacleList(profile).slice(0, 3).map((o) => obstacleAdj[o]).join(" ")}${sleepNote}`,
+    why: `Minggu ${week} jalur ${pathMeta(profile.hardest).name} · hambatanmu ${obstacleList(profile).map((o) => OBSTACLE_LABEL[o]).join(" · ")} · sesi ${heavy ? "ringkas ±4–5" : plan.sessionMinutes} menit${heavy ? " (hari berat)" : ""}.${abilityNote}${yesterdayNote}${goalNote}`,
   };
 }
 
@@ -941,11 +943,11 @@ export function FocusCurriculum(props: {
   return (
     <section aria-label="Kurikulum jalur fokus 4 minggu" className="space-y-3">
       <div className="rounded-3xl p-4 text-white" style={{ background: meta.color }}>
-        <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">
+        <p className="text-xs font-extrabold uppercase tracking-wide">
           Jalur fokusmu · kurikulum 4 minggu
         </p>
         <h2 className="font-display mt-1 text-[22px] font-bold leading-tight">{meta.name}</h2>
-        <p className="mt-1 text-sm font-bold opacity-90">
+        <p className="mt-1 text-sm font-bold">
           Kamu di Minggu {weekNow} dari 4. Gagal ujian bukan hukuman — bab lemah jadi remedial.
         </p>
       </div>
@@ -996,7 +998,7 @@ export function FocusCurriculum(props: {
                   <p className="font-semibold"><strong>Tujuan minggu ini:</strong> {wk.goal}</p>
                   {wk.modules.map((m) => (
                     <div key={m.title}>
-                      <h3 className="font-display font-bold" style={{ color: meta.color }}>{m.title}</h3>
+                      <h3 className={`font-display ink-${meta.id} font-bold`}>{m.title}</h3>
                       <ul className="mt-1 list-disc space-y-0.5 pl-5 font-semibold text-[var(--dim)]">
                         {m.subbab.map((s) => (
                           <li key={s}>{s}</li>
@@ -1144,7 +1146,7 @@ export function FocusCurriculum(props: {
             {FOCUS_REFERENCES[path].map((r) => (
               <li key={r.label}>
                 {r.url ? (
-                  <a href={r.url} target="_blank" rel="noreferrer" className="inline-flex items-start gap-1.5 text-[var(--accent)] underline">
+                  <a href={r.url} target="_blank" rel="noreferrer" className="inline-flex items-start gap-1.5 text-[var(--accent-ink)] underline">
                     {r.label} <ExternalLink size={15} aria-hidden className="mt-1 shrink-0" />
                   </a>
                 ) : (

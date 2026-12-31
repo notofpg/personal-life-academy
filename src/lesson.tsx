@@ -157,7 +157,7 @@ function QuestionBlock(props: {
   return (
     <>
       <section aria-label={props.title} className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
-        <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-extrabold text-[var(--accent)]">
+        <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-extrabold text-[var(--accent-ink)]">
           Pilih 1 jawaban yang paling tepat
         </p>
         <h2 className="font-display text-lg font-bold leading-snug">{props.q.q}</h2>
@@ -279,12 +279,12 @@ function VideoCard(props: { video: LessonVideo; color: string }) {
                 alt=""
                 loading="lazy"
                 onError={() => setThumbOk(false)}
-                className="absolute inset-0 h-full w-full object-cover opacity-90"
+                className="absolute inset-0 h-full w-full object-cover"
               />
             ) : (
               <span className="absolute inset-0 block" style={{ background: props.color }} />
             )}
-            <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/25 px-4 text-center text-white">
+            <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/60 px-4 text-center text-white">
               <span className="play-pulse flex h-16 w-16 items-center justify-center rounded-full bg-red-600 shadow-lg">
                 <Play size={32} aria-hidden fill="currentColor" />
               </span>
@@ -309,7 +309,7 @@ function VideoCard(props: { video: LessonVideo; color: string }) {
             <button
               type="button"
               onClick={() => { setFrameFailed(false); setReloadKey(reloadKey + 1); }}
-              className="min-h-11 font-extrabold text-[var(--accent)] underline"
+              className="min-h-11 font-extrabold text-[var(--accent-ink)] underline"
             >
               Muat ulang video
             </button>
@@ -358,7 +358,7 @@ function MultiBlock(props: {
   return (
     <>
       <section aria-label="Tantangan pilih semua yang benar" className="pop-in rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
-        <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-extrabold text-[var(--accent)]">
+        <p className="mb-1.5 inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs font-extrabold text-[var(--accent-ink)]">
           <Sparkles size={14} aria-hidden /> Pilih {need} jawaban yang benar — boleh lebih dari satu!
         </p>
         <h2 className="font-display text-lg font-bold leading-snug">{props.q.q}</h2>
@@ -827,7 +827,7 @@ export function LessonSession(props: {
       {/* Batang atas menempel: Kembali + posisi langkah selalu terlihat,
           pemula tidak pernah terjebak di tengah halaman panjang. */}
       <div className="sticky top-0 z-10 -mx-1 mb-3 flex items-center justify-between gap-3 bg-[var(--bg)]/95 px-1 py-1 backdrop-blur-sm">
-        <button type="button" onClick={props.onClose} className="flex min-h-11 items-center gap-1.5 px-1 font-extrabold text-[var(--accent)]">
+        <button type="button" onClick={props.onClose} className="flex min-h-11 items-center gap-1.5 px-1 font-extrabold text-[var(--accent-ink)]">
           <ArrowLeft size={19} aria-hidden /> Kembali
         </button>
         {!props.review && stepIdx >= 0 && (
@@ -838,9 +838,9 @@ export function LessonSession(props: {
       </div>
 
       <div className="rounded-3xl px-4 py-3 text-white" style={{ background: meta.color }}>
-        <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">{meta.name}</p>
+        <p className="text-xs font-extrabold uppercase tracking-wide">{meta.name}</p>
         <h1 className="font-display mt-0.5 text-lg font-bold leading-tight">{lesson.title}</h1>
-        <p className="mt-1 text-sm font-bold opacity-90">
+        <p className="mt-1 text-sm font-bold">
           {props.review
             ? `Ulangan ${REVIEW_ESTIMATE.estimateLabel} dari ingatan`
             : `${props.stepInfo.estimateLabel} · ${props.stepInfo.stepCount} langkah${ringkas ? " · hari berat: intinya saja" : ""}`}
@@ -986,7 +986,7 @@ export function LessonSession(props: {
                     }`}
                   >
                     {label}
-                    {preCheck === v && <Check size={20} aria-hidden className="shrink-0 text-[var(--accent)]" />}
+                    {preCheck === v && <Check size={20} aria-hidden className="shrink-0 text-[var(--accent-ink)]" />}
                   </button>
                 ))}
               </div>
@@ -1475,10 +1475,10 @@ export function LessonSession(props: {
               text={`Praktik hari ini terhubung ke rencana jika–makamu. Ukurannya sudah disesuaikan dengan kondisimu (${props.stepInfo.sizeLabel}). Sesuaikan rencananya bila perlu, lalu lakukan dan laporkan jujur.`}
             />
             <section aria-label="Praktik nyata" className="rounded-3xl p-5 text-white" style={{ background: meta.color }}>
-              <p className="text-xs font-extrabold uppercase tracking-wide opacity-80">Praktikmu hari ini</p>
+              <p className="text-xs font-extrabold uppercase tracking-wide">Praktikmu hari ini</p>
               <p className="font-display mt-1 text-xl font-bold leading-snug">{props.stepInfo.practiceText}</p>
-              <p className="mt-2 text-sm font-bold opacity-90">{props.stepInfo.windowLabel}</p>
-              <p className="mt-1 text-sm font-bold opacity-90">{props.stepInfo.practiceNote}</p>
+              <p className="mt-2 text-sm font-bold">{props.stepInfo.windowLabel}</p>
+              <p className="mt-1 text-sm font-bold">{props.stepInfo.practiceNote}</p>
             </section>
             <PracticeTimer heavy={props.heavy} color={meta.color} edge={meta.edge} />
             <section aria-label="Rencana jika maka" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
@@ -1783,9 +1783,9 @@ export function LessonSession(props: {
           <>
             {prog.status === "bukti-sementara" && (
               <div className="pop-in flex items-center justify-center gap-3 rounded-3xl bg-[var(--surface-2)] px-5 py-4 text-center">
-                <PartyPopper size={30} aria-hidden className="celebrate shrink-0 text-[var(--accent)]" />
+                <PartyPopper size={30} aria-hidden className="celebrate shrink-0 text-[var(--accent-ink)]" />
                 <p className="font-display text-lg font-bold">Sesi tuntas dengan bukti sementara. Kerja bagus!</p>
-                <Sparkles size={26} aria-hidden className="celebrate shrink-0 text-[var(--amber)]" />
+                <Sparkles size={26} aria-hidden className="celebrate shrink-0 text-[var(--amber-ink)]" />
               </div>
             )}
             <TeacherBubble
@@ -1984,7 +1984,7 @@ export function LessonSession(props: {
                 setAjarPage(0);
                 setStep("ajar");
               }}
-              className="font-display flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] px-3 py-2 font-bold text-[var(--accent)]"
+              className="font-display flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] px-3 py-2 font-bold text-[var(--accent-ink)]"
             >
               <Volume2 size={20} aria-hidden /> Dengarkan
             </button>
@@ -2090,7 +2090,7 @@ function AskTeacher(props: { lesson: Lesson; teacher: string; color: string; edg
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="font-display mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-[var(--accent)] bg-[var(--surface)] px-6 py-3 font-bold text-[var(--accent)]"
+        className="font-display mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-3xl border-2 border-dashed border-[var(--accent)] bg-[var(--surface)] px-6 py-3 font-bold text-[var(--accent-ink)]"
       >
         Tanya {props.teacher} bebas tentang pelajaran ini
       </button>

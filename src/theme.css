@@ -29,15 +29,17 @@
   --surface: #ffffff;
   --surface-2: #ede9fe;
   --text: #241b3a;
-  --dim: #6f6790;
+  --dim: #5f5785;
   --border: #e3def5;
   --accent: #6d28d9;
+  --accent-ink: #6d28d9;
   --accent-dark: #4c1d95;
   --on-accent: #ffffff;
   --amber: #f59e0b;
-  --green: #16a34a;
-  --orange: #ea580c;
-  --sky: #0284c7;
+  --amber-ink: #92400e;
+  --green: #15803d;
+  --orange: #c2410c;
+  --sky: #0369a1;
   --radius: 20px;
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface-2);
@@ -54,8 +56,10 @@
     --text: #f3f0ff;
     --dim: #b3aad6;
     --border: #3d3170;
-    --accent: #8b5cf6;
-    --accent-dark: #6d28d9;
+    --accent: #7c3aed;
+    --accent-ink: #c4b5fd;
+    --accent-dark: #4c1d95;
+    --amber-ink: #fcd34d;
     --on-accent: #ffffff;
   }
 }
@@ -152,4 +156,34 @@ body {
     outline: 3px solid var(--accent);
     outline-offset: 2px;
   }
+}
+
+/* Warna jalur sebagai TEKS: varian terang/gelap terpisah agar kontrasnya
+   selalu >= 4,5:1 di permukaan terang maupun gelap. Warna jalur penuh
+   (curriculum.ts) hanya untuk latar dengan teks putih penuh. */
+.ink-tidur { color: #4338ca; }
+.ink-kendali { color: #0369a1; }
+.ink-tubuh { color: #b91c1c; }
+.ink-komunikasi { color: #9a3412; }
+.ink-uang { color: #92400e; }
+.ink-islam { color: #166534; }
+.ink-belajar { color: #6d28d9; }
+.ink-umum { color: #155e75; }
+.ink-karier { color: #9d174d; }
+@media (prefers-color-scheme: dark) {
+  .ink-tidur { color: #a5b4fc; }
+  .ink-kendali { color: #7dd3fc; }
+  .ink-tubuh { color: #fca5a5; }
+  .ink-komunikasi { color: #fdba74; }
+  .ink-uang { color: #fcd34d; }
+  .ink-islam { color: #86efac; }
+  .ink-belajar { color: #c4b5fd; }
+  .ink-umum { color: #67e8f9; }
+  .ink-karier { color: #f9a8d4; }
+}
+
+/* Placeholder harus tetap terbaca di HP lemah, bukan abu pudar bawaan. */
+input::placeholder, textarea::placeholder {
+  color: var(--dim);
+  opacity: 1;
 }

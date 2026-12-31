@@ -21,12 +21,20 @@ export function BigButton(props: {
       type="button"
       disabled={props.disabled}
       onClick={props.onClick}
-      className="btn-chunky font-display min-h-14 w-full rounded-2xl px-5 py-3.5 text-base font-bold leading-tight tracking-wide text-white disabled:opacity-50 sm:text-lg"
+      className="btn-chunky font-display min-h-14 w-full rounded-2xl px-5 py-3.5 text-base font-bold leading-tight tracking-wide text-white sm:text-lg"
       style={
-        {
-          background: props.color ?? "var(--accent)",
-          "--btn-edge": props.edge ?? "var(--accent-dark)",
-        } as CSSProperties
+        props.disabled
+          ? // Nonaktif tetap terbaca: abu permukaan + teks redup gelap,
+            // bukan putih di atas warna yang dipudarkan opacity.
+            ({
+              background: "var(--surface-2)",
+              color: "var(--dim)",
+              "--btn-edge": "var(--border)",
+            } as CSSProperties)
+          : ({
+              background: props.color ?? "var(--accent)",
+              "--btn-edge": props.edge ?? "var(--accent-dark)",
+            } as CSSProperties)
       }
     >
       {props.children}
@@ -57,7 +65,7 @@ export function TeacherBubble(props: { teacher: string; text: string }) {
         height={56}
       />
       <div className="min-w-0 flex-1 rounded-3xl rounded-tl-md bg-[var(--surface)] p-3.5 shadow-sm">
-        <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--accent)]">{props.teacher} · gurumu</p>
+        <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--accent-ink)]">{props.teacher} · gurumu</p>
         <p className="mt-1 text-[15px] font-semibold leading-relaxed">{props.text}</p>
       </div>
     </div>
@@ -70,7 +78,7 @@ export function Chip(props: { label: string; active: boolean; onClick: () => voi
       type="button"
       aria-pressed={props.active}
       onClick={props.onClick}
-      className={`min-h-11 w-full rounded-3xl border-2 px-3 py-2.5 text-center text-sm font-extrabold leading-snug transition-colors ${
+      className={`min-h-11 w-full rounded-3xl border-2 px-1.5 py-2.5 text-center text-sm font-extrabold leading-snug transition-colors ${
         props.active
           ? "border-[var(--accent)] bg-[var(--accent)] text-white"
           : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"

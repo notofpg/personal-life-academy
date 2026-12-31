@@ -551,7 +551,7 @@ export function Belajar(props: {
           className="h-16 w-16 shrink-0 rounded-full border-[3px] border-white object-cover shadow"
         />
         <div className="relative min-w-0 flex-1 rounded-3xl rounded-tl-md bg-[var(--surface)] px-4 py-3">
-          <p className="text-xs font-extrabold uppercase tracking-wide text-[#0284c7]">
+          <p className="text-xs font-extrabold uppercase tracking-wide ink-kendali">
             Saka · gurumu
           </p>
           <p className="font-display text-[17px] font-bold leading-snug">{bubble}</p>
@@ -561,7 +561,7 @@ export function Belajar(props: {
       <div className="mt-3 flex items-center gap-2" aria-label={`Kemajuan modul: ${stepLabel}`}>
         <div className="h-3 flex-1 overflow-hidden rounded-full bg-[var(--border)]">
           <div
-            className="h-full rounded-full bg-[#0284c7] transition-all"
+            className="h-full rounded-full bg-[#0369a1] transition-all"
             style={{ width: `${Math.round((stepNumber / totalSteps) * 100)}%` }}
           />
         </div>
@@ -745,7 +745,7 @@ function BigButton(props: {
       className="btn-chunky font-display mt-4 flex w-full items-center justify-center gap-2 rounded-[24px] px-5 py-4 text-xl font-extrabold text-white disabled:opacity-50"
       style={
         {
-          background: props.color ?? "#0284c7",
+          background: props.color ?? "#0369a1",
           "--btn-edge": props.edge ?? "#0c4a6e",
         } as CSSProperties
       }
@@ -787,7 +787,7 @@ function Intro(props: {
         <TeacherStage
           teacher="Saka"
           title="Modul 1: Menang Melawan Penundaan"
-          color="#0284c7"
+          color="#0369a1"
           edge="#0c4a6e"
           lines={[
             "Halo, aku Saka, gurumu di modul ini. Kita belajar melawan penundaan pelan-pelan, satu konsep tiap langkah.",
@@ -803,7 +803,7 @@ function Intro(props: {
       </div>
       <div className="mt-3 rounded-3xl bg-[var(--surface)] p-4">
         <h2 className="font-display flex items-center gap-2 text-lg font-extrabold">
-          <Target size={20} className="text-[#0284c7]" aria-hidden /> Setelah modul ini kamu bisa
+          <Target size={20} className="ink-kendali" aria-hidden /> Setelah modul ini kamu bisa
         </h2>
         <ul className="mt-2 space-y-1.5 font-semibold leading-relaxed">
           <li>• Membedakan prokrastinasi dari malas dan istirahat sehat</li>
@@ -824,7 +824,7 @@ function Intro(props: {
             {i < concepts.length - 1 && (
               <span className="absolute left-[19px] top-11 h-[calc(100%-2.25rem)] w-1.5 rounded-full bg-[var(--border)]" aria-hidden />
             )}
-            <span className="font-display z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0284c7] text-lg font-extrabold text-white">
+            <span className="font-display z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0369a1] text-lg font-extrabold text-white">
               {i + 1}
             </span>
             <span className="min-w-0 pt-1">
@@ -834,7 +834,7 @@ function Intro(props: {
           </li>
         ))}
         <li className="relative flex gap-3">
-          <span className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#16a34a] text-white">
+          <span className="z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#15803d] text-white">
             <Sparkles size={20} aria-hidden />
           </span>
           <span className="min-w-0 pt-1">
@@ -907,7 +907,7 @@ function Diagnosis(props: { onDone: (a: string[]) => void; onSkip: () => void })
                 }
                 className={`w-full rounded-2xl border-2 px-4 py-3 text-left font-bold leading-snug ${
                   answers[qi] === opt
-                    ? "border-[#0284c7] bg-[#e0f2fe] text-slate-900"
+                    ? "border-[#0369a1] bg-[#e0f2fe] text-slate-900"
                     : "border-[var(--border)] bg-[var(--surface)]"
                 }`}
               >
@@ -973,7 +973,7 @@ function QuizBlock(props: {
   return (
     <div className="mt-4 rounded-3xl bg-[var(--surface)] p-4">
       <h3 className="font-display flex items-center gap-2 text-lg font-extrabold">
-        <Lightbulb size={20} className="text-[var(--amber)]" aria-hidden />
+        <Lightbulb size={20} className="text-[var(--amber-ink)]" aria-hidden />
         {phase === "main" ? "Cek cepat" : "Coba cara lain: soal yang lebih ringan"}
       </h3>
       {showAnalogy && props.analogy && (
@@ -981,7 +981,7 @@ function QuizBlock(props: {
           {props.analogy}
         </p>
       )}
-      <p className="mt-2 text-xs font-extrabold uppercase tracking-wide text-[var(--accent)]">Pilih 1 jawaban yang paling tepat</p>
+      <p className="mt-2 text-xs font-extrabold uppercase tracking-wide text-[var(--accent-ink)]">Pilih 1 jawaban yang paling tepat</p>
       <p className="mt-1 text-[17px] font-bold leading-relaxed">{quiz.q}</p>
       <div className="mt-3 space-y-2" role="radiogroup" aria-label="Pilihan jawaban">
         {quiz.options.map((opt, i) => {
@@ -1000,11 +1000,11 @@ function QuizBlock(props: {
               }}
               className={`w-full rounded-2xl border-2 px-4 py-3 text-left font-bold leading-snug ${
                 isAnswer
-                  ? "border-[#16a34a] bg-green-100 text-green-950"
+                  ? "border-[#15803d] bg-green-100 text-green-950"
                   : isWrongPick
                     ? "border-red-400 bg-red-50 text-red-950"
                     : selected === i
-                      ? "border-[#0284c7] bg-[#e0f2fe] text-slate-900"
+                      ? "border-[#0369a1] bg-[#e0f2fe] text-slate-900"
                       : "border-[var(--border)]"
               }`}
             >
@@ -1046,7 +1046,7 @@ function QuizBlock(props: {
       )}
 
       {feedback === "correct" ? (
-        <BigButton color="#16a34a" edge="#14532d" onClick={finishCorrect}>
+        <BigButton color="#15803d" edge="#14532d" onClick={finishCorrect}>
           LANJUT <ArrowRight size={22} aria-hidden />
         </BigButton>
       ) : feedback === "revealed" ? (
@@ -1100,13 +1100,13 @@ function ConceptStep(props: {
     <div>
       <h1 className="font-display mt-4 text-[26px] font-extrabold leading-tight">{c.title}</h1>
       <p className="mt-1 font-semibold text-[var(--dim)]">Tujuan: {c.goal}</p>
-      <p className="mt-3 rounded-3xl bg-[#0284c7] px-4 py-3.5 text-[17px] font-bold leading-relaxed text-white">
+      <p className="mt-3 rounded-3xl bg-[#0369a1] px-4 py-3.5 text-[17px] font-bold leading-relaxed text-white">
         {c.definition}
       </p>
       <div className="mt-3">
         <ReadAloud
           teacher="Saka"
-          color="#0284c7"
+          color="#0369a1"
           edge="#0c4a6e"
           segments={[
             { heading: "Tujuan konsep ini", text: c.goal },
@@ -1210,7 +1210,7 @@ function Explain(props: {
         rows={4}
         onChange={(e) => setText(e.target.value)}
         placeholder="Contoh: Menunda itu bukan malas karena…"
-        className="mt-1.5 w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[16px] font-semibold leading-relaxed outline-none focus:border-[#0284c7]"
+        className="mt-1.5 w-full rounded-3xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[16px] font-semibold leading-relaxed outline-none focus:border-[#0369a1]"
       />
       {error && (
         <p role="alert" className="mt-1.5 font-bold text-red-600">
@@ -1236,7 +1236,7 @@ function Explain(props: {
           </p>
           <p className="mt-1.5 font-semibold leading-relaxed">{result.feedback}</p>
           <BigButton
-            color="#16a34a"
+            color="#15803d"
             edge="#14532d"
             onClick={() => props.onDone(text.trim(), result.cls, result.feedback, result.mode)}
           >
@@ -1245,7 +1245,7 @@ function Explain(props: {
           <button
             type="button"
             onClick={() => setResult(null)}
-            className="mx-auto mt-2 flex min-h-11 items-center gap-1.5 px-3 font-extrabold text-[#0284c7]"
+            className="mx-auto mt-2 flex min-h-11 items-center gap-1.5 px-3 font-extrabold ink-kendali"
           >
             <RotateCcw size={16} aria-hidden /> Perbaiki penjelasanku dulu
           </button>
@@ -1307,7 +1307,7 @@ function Apply(props: {
               onClick={() =>
                 advance({ ...results, [item.id]: { status: "mandiri", hints: awaitingGuessCheck.hints } })
               }
-              className="btn-chunky font-display rounded-2xl bg-[#16a34a] px-3 py-3.5 font-extrabold text-white"
+              className="btn-chunky font-display rounded-2xl bg-[#15803d] px-3 py-3.5 font-extrabold text-white"
               style={{ "--btn-edge": "#14532d" } as CSSProperties}
             >
               Yakin, aku paham
@@ -1360,7 +1360,7 @@ function Practice(props: {
             }}
             className={`w-full rounded-3xl border-2 px-4 py-3 text-left ${
               choice === i
-                ? "border-[#16a34a] bg-green-50 text-green-950"
+                ? "border-[#15803d] bg-green-50 text-green-950"
                 : "border-[var(--border)] bg-[var(--surface)]"
             }`}
           >
@@ -1379,7 +1379,7 @@ function Practice(props: {
         value={trigger}
         maxLength={200}
         onChange={(e) => setTrigger(e.target.value)}
-        className="mt-1.5 w-full rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[16px] font-semibold outline-none focus:border-[#16a34a]"
+        className="mt-1.5 w-full rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[16px] font-semibold outline-none focus:border-[#15803d]"
       />
       <label htmlFor="practice-action" className="mt-3 block font-extrabold">
         Maka aku akan… (langkah kecilnya)
@@ -1389,7 +1389,7 @@ function Practice(props: {
         value={action}
         maxLength={300}
         onChange={(e) => setAction(e.target.value)}
-        className="mt-1.5 w-full rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[16px] font-semibold outline-none focus:border-[#16a34a]"
+        className="mt-1.5 w-full rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-[16px] font-semibold outline-none focus:border-[#15803d]"
       />
       {error && (
         <p role="alert" className="mt-1.5 font-bold text-red-600">
@@ -1400,7 +1400,7 @@ function Practice(props: {
         Rencanamu: “{trigger.trim() || "…"}, {action.trim() || "…"}.”
       </p>
       <BigButton
-        color="#16a34a"
+        color="#15803d"
         edge="#14532d"
         onClick={() => {
           if (!trigger.trim() || !action.trim()) {
@@ -1436,12 +1436,12 @@ function Summary(props: {
   return (
     <div>
       <h1 className="font-display mt-4 text-2xl font-extrabold">Rangkuman jujur sesi ini</h1>
-      <div className="mt-3 rounded-3xl bg-[#0284c7] p-4 text-white">
-        <p className="text-xs font-extrabold uppercase tracking-wide text-white/80">Tahap buktimu</p>
+      <div className="mt-3 rounded-3xl bg-[#0369a1] p-4 text-white">
+        <p className="text-xs font-extrabold uppercase tracking-wide text-white">Tahap buktimu</p>
         <p className="font-display text-2xl font-extrabold leading-tight">
           {EVIDENCE_NAMES[p.evidence]}
         </p>
-        <p className="mt-1 font-semibold text-white/90">
+        <p className="mt-1 font-semibold text-white">
           Bukan XP, bukan bintang — ini berdasarkan jawaban dan penjelasanmu sendiri.
         </p>
       </div>
@@ -1455,14 +1455,14 @@ function Summary(props: {
           <ul className="mt-1.5 space-y-1.5 font-semibold">
             {strengths.map((c) => (
               <li key={c.id} className="flex gap-2">
-                <Check size={19} className="mt-0.5 shrink-0 text-[#16a34a]" aria-hidden />
+                <Check size={19} className="mt-0.5 shrink-0 ink-islam" aria-hidden />
                 {c.title}
                 {p.conceptResults[c.id]?.status === "dibantu" ? " (dengan bantuan)" : " (mandiri)"}
               </li>
             ))}
             {p.explainClass === "bukti-sementara" && (
               <li className="flex gap-2">
-                <Check size={19} className="mt-0.5 shrink-0 text-[#16a34a]" aria-hidden />
+                <Check size={19} className="mt-0.5 shrink-0 ink-islam" aria-hidden />
                 Menjelaskan kembali dengan bahasa sendiri
               </li>
             )}
@@ -1493,14 +1493,14 @@ function Summary(props: {
             “{p.practice.trigger}, {p.practice.action}.”
           </p>
           {p.practiceDone ? (
-            <p className="mt-2 flex items-center gap-1.5 font-extrabold text-[#16a34a]">
+            <p className="mt-2 flex items-center gap-1.5 font-extrabold ink-islam">
               <Check size={18} aria-hidden /> Sudah kamu praktikkan — bukti praktik nyata tercatat.
             </p>
           ) : (
             <button
               type="button"
               onClick={props.onPracticeDone}
-              className="btn-chunky font-display mt-3 w-full rounded-2xl bg-[#16a34a] px-4 py-3 font-extrabold text-white"
+              className="btn-chunky font-display mt-3 w-full rounded-2xl bg-[#15803d] px-4 py-3 font-extrabold text-white"
               style={{ "--btn-edge": "#14532d" } as CSSProperties}
             >
               SUDAH KUPRAKTIKKAN
@@ -1516,13 +1516,13 @@ function Summary(props: {
         Modul berikutnya belum tersedia — kami tidak mengarangnya; sambil menunggu, jalur
         Jalur lain bisa dilihat di tab Jalur.
       </p>
-      <BigButton color="#16a34a" edge="#14532d" onClick={props.onFinish}>
+      <BigButton color="#15803d" edge="#14532d" onClick={props.onFinish}>
         SELESAI, SIMPAN KEMAJUANKU
       </BigButton>
       <button
         type="button"
         onClick={() => props.goTab("bukti")}
-        className="mx-auto mt-2 flex min-h-11 items-center px-3 font-extrabold text-[#0284c7]"
+        className="mx-auto mt-2 flex min-h-11 items-center px-3 font-extrabold ink-kendali"
       >
         Lihat dashboard bukti
       </button>
@@ -1546,7 +1546,7 @@ function Review(props: { onDone: (score: number) => void; onSkip: () => void }) 
         Tanpa petunjuk — ini menguji ingatan setelah jeda, bukan kecepatan.
       </p>
       <div className="mt-3 rounded-3xl bg-[var(--surface)] p-4">
-        <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--accent)]">Pilih 1 jawaban yang paling tepat</p>
+        <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--accent-ink)]">Pilih 1 jawaban yang paling tepat</p>
         <p className="mt-1 text-[17px] font-bold leading-relaxed">{item.q}</p>
         <div className="mt-3 space-y-2" role="radiogroup" aria-label="Pilihan jawaban ulangan">
           {item.options.map((opt, i) => (
@@ -1559,11 +1559,11 @@ function Review(props: { onDone: (score: number) => void; onSkip: () => void }) 
               onClick={() => setSelected(i)}
               className={`w-full rounded-2xl border-2 px-4 py-3 text-left font-bold leading-snug ${
                 checked && i === item.answer
-                  ? "border-[#16a34a] bg-green-100 text-green-950"
+                  ? "border-[#15803d] bg-green-100 text-green-950"
                   : checked && i === selected
                     ? "border-red-400 bg-red-50 text-red-950"
                     : selected === i
-                      ? "border-[#0284c7] bg-[#e0f2fe] text-slate-900"
+                      ? "border-[#0369a1] bg-[#e0f2fe] text-slate-900"
                       : "border-[var(--border)]"
               }`}
             >
@@ -1583,7 +1583,7 @@ function Review(props: { onDone: (score: number) => void; onSkip: () => void }) 
           </BigButton>
         ) : (
           <BigButton
-            color="#16a34a"
+            color="#15803d"
             edge="#14532d"
             onClick={() => {
               const nextScore = score + (correct ? 1 : 0);
@@ -1621,10 +1621,10 @@ function Done(props: {
       <h1 className="font-display mt-4 text-2xl font-extrabold leading-tight">
         Modul 1: Menang Melawan Penundaan
       </h1>
-      <div className="mt-3 rounded-3xl bg-[#0284c7] p-4 text-white">
-        <p className="text-xs font-extrabold uppercase tracking-wide text-white/80">Tahap buktimu</p>
+      <div className="mt-3 rounded-3xl bg-[#0369a1] p-4 text-white">
+        <p className="text-xs font-extrabold uppercase tracking-wide text-white">Tahap buktimu</p>
         <p className="font-display text-2xl font-extrabold leading-tight">{EVIDENCE_NAMES[p.evidence]}</p>
-        <p className="mt-1 font-semibold text-white/90">
+        <p className="mt-1 font-semibold text-white">
           {p.reviewDone
             ? `Ulangan tertunda lulus (${p.reviewScore} dari ${REVIEW.length}).`
             : p.reviewDue
@@ -1645,7 +1645,7 @@ function Done(props: {
           <button
             type="button"
             onClick={props.onPracticeDone}
-            className="btn-chunky font-display mt-3 w-full rounded-2xl bg-[#16a34a] px-4 py-3 font-extrabold text-white"
+            className="btn-chunky font-display mt-3 w-full rounded-2xl bg-[#15803d] px-4 py-3 font-extrabold text-white"
             style={{ "--btn-edge": "#14532d" } as CSSProperties}
           >
             SUDAH KUPRAKTIKKAN
@@ -1653,7 +1653,7 @@ function Done(props: {
         </div>
       )}
       {reviewDueNow ? (
-        <BigButton color="#16a34a" edge="#14532d" onClick={props.onReview}>
+        <BigButton color="#15803d" edge="#14532d" onClick={props.onReview}>
           MULAI ULANGAN TERTUNDA
         </BigButton>
       ) : (
@@ -1664,7 +1664,7 @@ function Done(props: {
       <button
         type="button"
         onClick={() => props.goTab("bukti")}
-        className="mx-auto mt-2 flex min-h-11 items-center px-3 font-extrabold text-[#0284c7]"
+        className="mx-auto mt-2 flex min-h-11 items-center px-3 font-extrabold ink-kendali"
       >
         Lihat dashboard bukti
       </button>

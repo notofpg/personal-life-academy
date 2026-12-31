@@ -5,7 +5,16 @@
 // dan skip/tunda/gagal tidak pernah menaikkan bukti.
 
 import type { Lesson } from "./curriculum";
-import { OBSTACLE_LABEL, type Plan, type Profile } from "./plan";
+import {
+  OBSTACLE_LABEL,
+  SUPPORT_LABEL,
+  TRIGGER_LABEL,
+  obstacleList,
+  supportList,
+  triggerList,
+  type Plan,
+  type Profile,
+} from "./plan";
 import { sessionPlan, type SessionMode } from "./session";
 
 export type Level = "belum" | "dibantu" | "mandiri" | "ingat" | "menerapkan";
@@ -308,8 +317,25 @@ export function todayStep(args: {
   // Sesi ringkas selalu praktik terkecil, termasuk bila ringkas karena
   // anggaran waktu pengguna memang 5 menit.
   const basePractice = sesi.mode === "ringkas" ? lesson.heavy : lesson.practice;
-  const practiceText = `${basePractice} ${OBSTACLE_ADAPT[profile.obstacle]}`;
-  reasons.push(`Hambatan utamamu (${OBSTACLE_LABEL[profile.obstacle]}) ikut menentukan cara praktiknya.`);
+  // SEMUA hambatan terpilih menyesuaikan praktik (maksimal 3 penyesuaian
+  // agar tetap terbaca), bukan hanya hambatan pertama.
+  const obstacles = obstacleList(profile);
+  const adaptLines = obstacles.slice(0, 3).map((o) => OBSTACLE_ADAPT[o]);
+  const triggers = triggerList(profile);
+  const supports = supportList(profile);
+  const triggerLine =
+    triggers.length > 0
+      ? `Jaga momen kambuhmu: ${triggers.map((t) => TRIGGER_LABEL[t].toLowerCase()).join(" · ")} — rencana jika–makamu berlaku tepat di momen itu.`
+      : "";
+  const practiceText = [basePractice, ...adaptLines, triggerLine].filter(Boolean).join(" ");
+  reasons.push(
+    obstacles.length > 1
+      ? `Hambatan-hambatanmu (${obstacles.map((o) => OBSTACLE_LABEL[o]).join(" · ")}) semuanya ikut menentukan cara praktiknya.`
+      : `Hambatan utamamu (${OBSTACLE_LABEL[profile.obstacle]}) ikut menentukan cara praktiknya.`,
+  );
+  if (triggers.length > 0) {
+    reasons.push(`Momen kambuhmu (${triggers.map((t) => TRIGGER_LABEL[t].toLowerCase()).join(" · ")}) dijaga di rencana praktik hari ini.`);
+  }
 
   // Jendela waktu dari jam kerja + jam sekarang.
   let windowLabel = "Kapan pun hari ini, tempelkan pada momen yang sudah pasti terjadi.";
@@ -335,10 +361,14 @@ export function todayStep(args: {
         : "Kamu sudah sedikit bisa: fokus pada bagian contoh yang belum pernah kamu coba sendiri.";
   reasons.push(`Kemampuan awalmu menentukan cara contoh dan soal diberikan.`);
 
+  const supportNote =
+    supports.length > 0
+      ? ` Sesuai bantuan yang kamu sukai (${supports.map((x) => SUPPORT_LABEL[x].toLowerCase()).join(" · ")}), gurumu mengajar dengan cara itu.`
+      : "";
   const teacherNote =
-    sesi.mode === "ringkas"
+    (sesi.mode === "ringkas"
       ? `Hari ini intinya saja, ${sesi.estimateLabel}. Satu langkah ini dulu — fondasi lain menyusul.`
-      : `Satu langkah dari fokusmu hari ini, ${sesi.estimateLabel}. Kerjakan ini dulu, yang lain menyusul.`;
+      : `Satu langkah dari fokusmu hari ini, ${sesi.estimateLabel}. Kerjakan ini dulu, yang lain menyusul.`) + supportNote;
 
   return {
     minutes,
@@ -384,7 +414,12 @@ export function personalExample(args: {
 }): string {
   const { profile, plan, day, lesson } = args;
   const name = profile.name ? `${profile.name}, ` : "";
-  const obstacle = OBSTACLE_LABEL[profile.obstacle].toLowerCase();
+  const obstacle = obstacleList(profile)
+    .map((o) => OBSTACLE_LABEL[o].toLowerCase())
+    .join(" dan ");
+  const triggerText = triggerList(profile)
+    .map((t) => TRIGGER_LABEL[t].toLowerCase())
+    .join(" dan ");
   const work = profile.workStart ? `kerja mulai ${profile.workStart.replace(":", ".")}` : "jadwal harianmu";
   const condition =
     day.energy === "habis" || day.energy === "rendah"
@@ -449,7 +484,10 @@ export function personalExample(args: {
     memoryPart = ` Pelajaran ini ditandai perlu diulang, jadi kita ulang dari contohnya dulu sebelum masuk ke soal.`;
   }
 
-  return `${base} ${lessonPart}${memoryPart}`;
+  const triggerPart = triggerText
+    ? ` Momen yang paling perlu dijaga untukmu: ${triggerText} — di momen itulah rencana jika–makamu bekerja, bukan saat tekadmu sedang kuat.`
+    : "";
+  return `${base} ${lessonPart}${triggerPart}${memoryPart}`;
 }
 
 /** Kenapa pelajaran ini untuk pengguna ini, dari profilnya sendiri. */
@@ -460,6 +498,10 @@ export function whyThisLesson(args: { profile: Profile; plan: Plan; lesson: Less
   else if ((profile.also as string[]).includes(lesson.path)) parts.push("ini salah satu masalah lain yang kamu sebut");
   else parts.push("ini fondasi pendukung fokusmu");
   if (profile.goal30.trim()) parts.push(`tujuan 30 harimu: “${profile.goal30.trim()}”`);
-  parts.push(`hambatan yang kuingat: ${OBSTACLE_LABEL[profile.obstacle].toLowerCase()}`);
+  parts.push(
+    `hambatan yang kuingat: ${obstacleList(profile)
+      .map((o) => OBSTACLE_LABEL[o].toLowerCase())
+      .join(" dan ")}`,
+  );
   return `Kenapa pelajaran ini untukmu: ${parts.join(" · ")}.`;
 }
