@@ -11,11 +11,10 @@
 // Bila suara AI gagal (key belum terpasang, kuota habis, batas
 // tercapai, jaringan putus), suara perangkat otomatis jadi cadangan
 // dengan label jujur menyebut alasannya.
-// Pilihan suara selalu tampil di layar (bukan tersembunyi): suara AI
-// guru bisa diganti dari enam suara Gemini yang berbeda dan pilihan
-// itu benar-benar dikirim ke server; suara HP bisa diganti dari semua
-// suara yang terdeteksi di perangkat (Indonesia didahulukan). Mengganti
-// pilihan langsung memutar contohnya agar terbukti bunyi berubah.
+// Pilihan suara HANYA ada di tab Pengaturan (permintaan pengguna
+// 2026-12-31: panel pilihan memenuhi langkah belajar dan membuat layar
+// acak-acakan). Langkah belajar cukup tombol Dengarkan/Jeda/Berhenti
+// ringkas; pilihan tersimpan di HP ini dan dibaca ulang tiap sesi.
 // Soal pilihan ganda tidak pernah dibacakan otomatis dari sini.
 
 import { useEffect, useRef, useState } from "react";
@@ -32,6 +31,16 @@ export interface SpeechSegment {
 }
 
 const RATES = [0.75, 0.9, 1, 1.15];
+const RATE_PREF_KEY = "pla-kecepatan-suara";
+
+function readRatePref(): number {
+  try {
+    const saved = Number(window.localStorage.getItem(RATE_PREF_KEY));
+    return RATES.includes(saved) ? saved : 1;
+  } catch {
+    return 1;
+  }
+}
 
 const VOICE_PREF_KEY = "pla-suara-guru-uri";
 
@@ -80,11 +89,18 @@ export function isGoogleVoice(v: SpeechSynthesisVoice): boolean {
  * "jangan Google kalau bisa" — jadi ia hanya menang bila tidak ada
  * suara Indonesia lain di perangkat.
  */
+/** Bahasa Indonesia dilaporkan bermacam-macam: id-ID, id_ID, in-ID (kode lama). */
+export function isIndonesianVoice(v: SpeechSynthesisVoice): boolean {
+  const lang = v.lang.toLowerCase().replace(/_/g, "-");
+  return lang === "id" || lang.startsWith("id-") || lang === "in" || lang.startsWith("in-");
+}
+
 function voiceScore(v: SpeechSynthesisVoice): number {
   const name = `${v.name} ${v.voiceURI}`.toLowerCase();
   let score = 0;
-  if (v.lang.toLowerCase() === "id-id") score += 40;
-  else if (v.lang.toLowerCase().startsWith("id")) score += 30;
+  const lang = v.lang.toLowerCase().replace(/_/g, "-");
+  if (lang === "id-id" || lang === "in-id") score += 40;
+  else if (isIndonesianVoice(v)) score += 30;
   if (/natural|neural|premium|enhanced|high.?quality|wavenet|journey|studio/.test(name)) score += 45;
   if (/microsoft|apple|samsung|amazon|nuance|ivona|acapela|cereproc|vocalizer/.test(name)) score += 30;
   if (/gadis|damayanti|ardi|andika|dewi|sari|putri|budi|rina/.test(name)) score += 18;
@@ -98,10 +114,10 @@ function voiceScore(v: SpeechSynthesisVoice): number {
 export interface VoiceInfo {
   voice: SpeechSynthesisVoice | null;
   hasId: boolean;
-  /** Semua suara Indonesia di perangkat, terbaik dulu (Google paling akhir). */
+  /** Semua suara Indonesia di perangkat, terbaik dulu (Google paling akhir).
+   *  Suara bahasa lain sengaja tidak ditawarkan: membingungkan dan pernah
+   *  terpilih jadi bawaan (Assam) di HP pengguna. */
   idVoices: SpeechSynthesisVoice[];
-  /** Suara bahasa lain di perangkat, tetap bisa dipilih pengguna. */
-  otherVoices: SpeechSynthesisVoice[];
   /** Semua suara yang terdeteksi di perangkat. */
   totalVoices: number;
   /** Ada suara Indonesia non-Google yang bisa dipilih. */
@@ -119,25 +135,31 @@ function readVoicePref(): string {
 
 function pickIndonesianVoice(): VoiceInfo {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-    return { voice: null, hasId: false, idVoices: [], otherVoices: [], totalVoices: 0, hasNonGoogleId: false, usingGoogle: false };
+    return { voice: null, hasId: false, idVoices: [], totalVoices: 0, hasNonGoogleId: false, usingGoogle: false };
   }
   const voices = window.speechSynthesis.getVoices();
   const byScore = (a: SpeechSynthesisVoice, b: SpeechSynthesisVoice) => voiceScore(b) - voiceScore(a);
-  const idVoices = voices.filter((v) => v.lang.toLowerCase().startsWith("id")).sort(byScore);
-  const otherVoices = voices.filter((v) => !v.lang.toLowerCase().startsWith("id")).sort(byScore);
+  const idVoices = voices.filter(isIndonesianVoice).sort(byScore);
   const hasNonGoogleId = idVoices.some((v) => !isGoogleVoice(v));
   const pref = readVoicePref();
-  // Pilihan eksplisit pengguna selalu dihormati, termasuk bila ia
-  // sendiri memilih suara Google atau suara bahasa lain: pilihan yang
-  // diam-diam dibatalkan aplikasi adalah pilihan palsu.
-  const saved = voices.find((v) => v.voiceURI === pref);
-  const nonGoogleAny = voices.filter((v) => !isGoogleVoice(v)).sort(byScore)[0];
-  const chosen = saved ?? idVoices.find((v) => !isGoogleVoice(v)) ?? nonGoogleAny ?? idVoices[0] ?? voices[0] ?? null;
+  // Pilihan tersimpan hanya dihormati bila suara Indonesia. Pilihan lama
+  // bahasa asing (pernah: Assam) dibuang, bukan dipertahankan diam-diam.
+  const saved = idVoices.find((v) => v.voiceURI === pref);
+  if (pref && voices.length > 0 && !saved) {
+    try {
+      window.localStorage.removeItem(VOICE_PREF_KEY);
+    } catch {
+      // Penyimpanan diblokir: pilihan asing tetap tidak dipakai sesi ini.
+    }
+  }
+  // Bawaan: suara Indonesia terbaik (non-Google didahulukan sesuai
+  // permintaan lama pengguna). Tanpa suara Indonesia: null — mesin
+  // suara HP memilih sendiri untuk lang id-ID, bukan suara asing acak.
+  const chosen = saved ?? idVoices.find((v) => !isGoogleVoice(v)) ?? idVoices[0] ?? null;
   return {
     voice: chosen,
     hasId: idVoices.length > 0,
     idVoices,
-    otherVoices,
     totalVoices: voices.length,
     hasNonGoogleId,
     usingGoogle: chosen ? isGoogleVoice(chosen) : false,
@@ -165,9 +187,10 @@ export function humanizeSpeechText(text: string): string {
     .trim();
 }
 
-/** Potong teks jadi potongan <=220 karakter di batas kalimat/frasa:
- * cukup panjang agar suara AI mengalir natural dan kuota hemat,
- * cukup pendek agar pembuatan suara tidak lama di HP lemah. */
+/** Potong teks jadi potongan <=420 karakter di batas kalimat:
+ * cukup panjang agar intonasi suara AI mengalir natural tanpa
+ * putus-nyambung (potongan pendek = grak-grek), di bawah batas
+ * server 600 karakter agar pembuatan suara tidak lama di HP lemah. */
 function chunkText(text: string): string[] {
   const clean = humanizeSpeechText(text);
   const sentences = clean.match(/[^.!?…]+[.!?…]+["”)]?\s*|[^.!?…]+$/g) ?? [clean];
@@ -175,19 +198,19 @@ function chunkText(text: string): string[] {
   for (const sentence of sentences) {
     const s = sentence.trim();
     if (!s) continue;
-    if (s.length <= 220) {
+    if (s.length <= 420) {
       pieces.push(s);
       continue;
     }
     for (const part of s.split(/(?<=,|;|:)\s+/).filter(Boolean)) {
       const t = part.trim();
-      if (t.length <= 220) pieces.push(t);
+      if (t.length <= 420) pieces.push(t);
       else {
         let rest = t;
-        while (rest.length > 220) {
-          const cut = rest.lastIndexOf(" ", 220);
-          pieces.push(rest.slice(0, cut > 80 ? cut : 220).trim());
-          rest = rest.slice(cut > 80 ? cut : 220).trim();
+        while (rest.length > 420) {
+          const cut = rest.lastIndexOf(" ", 420);
+          pieces.push(rest.slice(0, cut > 80 ? cut : 420).trim());
+          rest = rest.slice(cut > 80 ? cut : 420).trim();
         }
         if (rest) pieces.push(rest);
       }
@@ -196,7 +219,7 @@ function chunkText(text: string): string[] {
   const chunks: string[] = [];
   for (const piece of pieces) {
     const last = chunks[chunks.length - 1];
-    if (last && last.length + 1 + piece.length <= 220) {
+    if (last && last.length + 1 + piece.length <= 420) {
       chunks[chunks.length - 1] = `${last} ${piece}`;
     } else {
       chunks.push(piece);
@@ -211,12 +234,12 @@ let aiCooldownUntil = 0;
 let aiLastNotice = "";
 
 function aiCacheKey(teacher: string, voice: AiVoiceId, text: string): string {
-  // Awalan v2: rekaman lama yang mungkin berisi instruksi TTS yang ikut
-  // terbaca tidak pernah diputar lagi dari cache perangkat.
+  // Awalan v3: rekaman lama (instruksi ikut terbaca di v1, audio 16 kHz
+  // hasil resample kasar yang grak-grek di v2) tidak diputar lagi.
   const input = `${teacher}\n${voice}\n${text}`;
   let h = 5381;
   for (let i = 0; i < input.length; i++) h = ((h << 5) + h + input.charCodeAt(i)) >>> 0;
-  return `v2-${h.toString(36)}-${input.length}`;
+  return `v3-${h.toString(36)}-${input.length}`;
 }
 
 function idbOpen(): Promise<IDBDatabase> {
@@ -350,36 +373,14 @@ function useSpeechPlayer(segments: SpeechSegment[], teacher = "Saka") {
   const [loading, setLoading] = useState(false);
   const [aiActive, setAiActive] = useState(false);
   const [aiNotice, setAiNotice] = useState(aiLastNotice);
-  const [rate, setRate] = useState(0.92);
-  const [voiceInfo, setVoiceInfo] = useState(() => pickIndonesianVoice());
-  const [aiVoice, setAiVoice] = useState<AiVoiceId>(() => readAiVoicePref(teacher));
-  const aiVoiceRef = useRef(aiVoice);
-  aiVoiceRef.current = aiVoice;
+  const [rate] = useState(readRatePref);
+  const aiVoiceRef = useRef<AiVoiceId>(readAiVoicePref(teacher));
   const idx = unitIdx >= 0 ? (units[unitIdx]?.seg ?? -1) : -1;
-  const stateRef = useRef({ unit: -1, playing: false, rate: 0.92, gen: 0, mode: "none" as "ai" | "device" | "none" });
+  const stateRef = useRef({ unit: -1, playing: false, rate: readRatePref(), gen: 0, mode: "none" as "ai" | "device" | "none" });
   stateRef.current = { unit: unitIdx, playing, rate, gen: stateRef.current.gen, mode: stateRef.current.mode };
   const timerRef = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioUrlRef = useRef<string>("");
-
-  useEffect(() => {
-    if (!supported) return;
-    const update = () => setVoiceInfo(pickIndonesianVoice());
-    update();
-    window.speechSynthesis.addEventListener("voiceschanged", update);
-    // Sebagian HP Android mengembalikan daftar kosong dulu; coba lagi
-    // sebentar agar suara non-Google yang datang belakangan terdeteksi.
-    let tries = 0;
-    const poll = window.setInterval(() => {
-      tries += 1;
-      update();
-      if (window.speechSynthesis.getVoices().length > 0 || tries >= 8) window.clearInterval(poll);
-    }, 600);
-    return () => {
-      window.clearInterval(poll);
-      window.speechSynthesis.removeEventListener("voiceschanged", update);
-    };
-  }, [supported]);
 
   const clearTimer = () => {
     if (timerRef.current !== null) {
@@ -393,12 +394,28 @@ function useSpeechPlayer(segments: SpeechSegment[], teacher = "Saka") {
       audioRef.current.onended = null;
       audioRef.current.onerror = null;
       audioRef.current.pause();
-      audioRef.current = null;
     }
     if (audioUrlRef.current) {
       URL.revokeObjectURL(audioUrlRef.current);
       audioUrlRef.current = "";
     }
+  };
+
+  /** Elemen audio yang sama dipakai ulang antar-potongan agar tidak ada
+   *  klik/jeda membuat elemen baru; nada dijaga saat kecepatan diubah. */
+  const playBlob = (blob: Blob, useRate: number) => {
+    if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+    const url = URL.createObjectURL(blob);
+    audioUrlRef.current = url;
+    const audio = audioRef.current ?? new Audio();
+    audioRef.current = audio;
+    audio.preload = "auto";
+    audio.src = url;
+    audio.defaultPlaybackRate = useRate;
+    audio.playbackRate = useRate;
+    const withPitch = audio as HTMLAudioElement & { preservesPitch?: boolean };
+    withPitch.preservesPitch = true;
+    return audio;
   };
 
   const advance = (start: number, gen: number, pauseMs: number) => {
@@ -417,7 +434,7 @@ function useSpeechPlayer(segments: SpeechSegment[], teacher = "Saka") {
     if (!unit) return;
     stateRef.current.mode = "device";
     const words = unit.text.split(/\s+/).filter(Boolean).length;
-    const estimateMs = Math.max(2200, (words * 440) / useRate);
+    const estimateMs = Math.max(4200, (words * 440) / useRate);
     if (!supported) {
       // Tanpa suara perangkat: takarir tetap berjalan terjadwal agar
       // animasi guru dan sorotan tetap hidup, dengan label jujur.
@@ -487,13 +504,14 @@ function useSpeechPlayer(segments: SpeechSegment[], teacher = "Saka") {
     setPaused(false);
     setFinished(false);
     stateRef.current.playing = true;
-    // Siapkan potongan materi berikutnya selagi yang ini bunyi, agar
-    // tidak ada jeda menunggu pembuatan suara AI.
-    const nextUnit = units[start + 1];
-    if (nextUnit && !nextUnit.personal) {
-      void fetchAiAudio(teacher, aiVoiceRef.current, nextUnit.text).catch((e: unknown) => {
-        if (e instanceof Error) setAiNotice(e.message);
-      });
+    // Siapkan dua potongan materi berikutnya selagi yang ini bunyi,
+    // agar tidak ada jeda menunggu pembuatan suara AI di tengah bacaan.
+    for (const ahead of [units[start + 1], units[start + 2]]) {
+      if (ahead && !ahead.personal) {
+        void fetchAiAudio(teacher, aiVoiceRef.current, ahead.text).catch((e: unknown) => {
+          if (e instanceof Error) setAiNotice(e.message);
+        });
+      }
     }
     if (unit.personal) {
       setLoading(false);
@@ -508,12 +526,8 @@ function useSpeechPlayer(segments: SpeechSegment[], teacher = "Saka") {
         setAiActive(true);
         setAiNotice("");
         stateRef.current.mode = "ai";
-        const url = URL.createObjectURL(blob);
-        audioUrlRef.current = url;
-        const audio = new Audio(url);
-        audio.playbackRate = useRate;
-        audioRef.current = audio;
-        audio.onended = () => advance(start, gen, 350);
+        const audio = playBlob(blob, useRate);
+        audio.onended = () => advance(start, gen, 150);
         audio.onerror = () => {
           if (stateRef.current.gen !== gen) return;
           setAiNotice("rekaman suara AI gagal diputar, jadi suara perangkat yang dipakai");
@@ -584,111 +598,6 @@ function useSpeechPlayer(segments: SpeechSegment[], teacher = "Saka") {
 
   const restart = () => speakUnit(0, rate);
 
-  const changeRate = (r: number) => {
-    setRate(r);
-    stateRef.current.rate = r;
-    if (stateRef.current.mode === "ai" && audioRef.current) {
-      audioRef.current.playbackRate = r;
-    } else if (playing && unitIdx >= 0) {
-      speakUnit(unitIdx, r);
-    }
-  };
-
-  /** Contoh suara HP terpilih, dibacakan suara itu sendiri. */
-  const previewDeviceVoice = () => {
-    if (!supported) return;
-    stop();
-    const contoh = `Halo, ini contoh suara HP pilihanmu. Aku ${teacher}, kita belajar pelan-pelan saja.`;
-    const utter = new SpeechSynthesisUtterance(humanizeSpeechText(contoh));
-    utter.lang = "id-ID";
-    utter.rate = rate;
-    utter.pitch = TEACHER_PITCH[teacher] ?? 1;
-    const { voice } = pickIndonesianVoice();
-    if (voice) {
-      utter.voice = voice;
-      utter.lang = voice.lang;
-    }
-    window.speechSynthesis.speak(utter);
-  };
-
-  /**
-   * Ganti suara HP: pilihan diingat dan langsung dibuktikan — ucapan
-   * yang sedang jalan diulang dengan suara baru, atau contoh pendek
-   * diputar bila sedang tidak membaca.
-   */
-  const changeVoice = (voiceURI: string) => {
-    try {
-      window.localStorage.setItem(VOICE_PREF_KEY, voiceURI);
-    } catch {
-      // Penyimpanan penuh/diblokir: suara tetap berganti sesi ini.
-    }
-    setVoiceInfo(pickIndonesianVoice());
-    if (playing && unitIdx >= 0 && stateRef.current.mode === "device") speakUnit(unitIdx, rate);
-    else previewDeviceVoice();
-  };
-
-  /** Muat ulang daftar suara HP (sebagian HP terlambat mengisinya). */
-  const refreshVoices = () => {
-    if (!supported) return;
-    setVoiceInfo(pickIndonesianVoice());
-    let tries = 0;
-    const poll = window.setInterval(() => {
-      tries += 1;
-      setVoiceInfo(pickIndonesianVoice());
-      if (window.speechSynthesis.getVoices().length > 0 || tries >= 6) window.clearInterval(poll);
-    }, 500);
-  };
-
-  /**
-   * Ganti suara AI guru: pilihan diingat per guru dan langsung
-   * dibuktikan — bacaan AI yang sedang jalan diulang dengan suara
-   * baru, atau contoh diputar bila sedang tidak membaca.
-   */
-  const changeAiVoice = (id: AiVoiceId) => {
-    aiVoiceRef.current = id;
-    setAiVoice(id);
-    try {
-      window.localStorage.setItem(`pla-suara-ai-${teacher}`, id);
-    } catch {
-      // Penyimpanan penuh/diblokir: suara tetap berganti sesi ini.
-    }
-    if (playing && unitIdx >= 0 && stateRef.current.mode === "ai") speakUnit(unitIdx, rate);
-    else previewVoice();
-  };
-
-  /** Contoh suara AI terpilih: suara AI dulu, cadangan suara HP. */
-  const previewVoice = () => {
-    stop();
-    const contoh = `Halo, aku ${teacher}, gurumu. Kita belajar pelan-pelan saja, satu langkah kecil hari ini.`;
-    setLoading(true);
-    void fetchAiAudio(teacher, aiVoiceRef.current, contoh)
-      .then((blob) => {
-        setLoading(false);
-        setAiActive(true);
-        setAiNotice("");
-        const url = URL.createObjectURL(blob);
-        audioUrlRef.current = url;
-        const audio = new Audio(url);
-        audio.playbackRate = rate;
-        audioRef.current = audio;
-        stateRef.current.mode = "ai";
-        void audio.play().catch(() => undefined);
-      })
-      .catch((e: unknown) => {
-        setLoading(false);
-        setAiActive(false);
-        if (e instanceof Error) setAiNotice(e.message);
-        if (!supported) return;
-        const utter = new SpeechSynthesisUtterance(humanizeSpeechText(contoh));
-        utter.lang = "id-ID";
-        utter.rate = rate;
-        utter.pitch = TEACHER_PITCH[teacher] ?? 1;
-        const { voice } = pickIndonesianVoice();
-        if (voice) utter.voice = voice;
-        window.speechSynthesis.speak(utter);
-      });
-  };
-
   useEffect(
     () => () => {
       stateRef.current.gen += 1;
@@ -710,19 +619,10 @@ function useSpeechPlayer(segments: SpeechSegment[], teacher = "Saka") {
     loading,
     aiActive,
     aiNotice,
-    rate,
-    voiceInfo,
-    aiVoice,
     play,
     pause,
     stop,
     restart,
-    changeRate,
-    changeVoice,
-    changeAiVoice,
-    previewVoice,
-    previewDeviceVoice,
-    refreshVoices,
     speakFrom: (segIdx: number) => {
       const first = units.findIndex((u) => u.seg === segIdx);
       speakUnit(first >= 0 ? first : 0, rate);
@@ -732,146 +632,283 @@ function useSpeechPlayer(segments: SpeechSegment[], teacher = "Saka") {
 
 type SpeechPlayer = ReturnType<typeof useSpeechPlayer>;
 
-function deviceVoiceLabel(player: SpeechPlayer): string {
-  const info = player.voiceInfo;
-  if (!player.supported)
-    return "Perangkat ini tidak menyediakan suara bacaan cadangan — takarir tetap berjalan dan materi bisa dibaca sendiri.";
-  if (!info.hasId)
-    return `Suara Bahasa Indonesia tidak terdeteksi di perangkat ini (${info.totalVoices} suara terdeteksi) untuk cadangan/baris personal — suara perangkat lain dipakai, takarir tetap tampil penuh.`;
-  if (info.usingGoogle && !info.hasNonGoogleId)
-    return "Cadangan perangkat di HP ini hanya suara Google untuk Bahasa Indonesia, jadi itu yang dipakai sebagai pilihan terakhir. Pasang mesin Text-to-speech lain di Pengaturan HP agar cadangan non-Google didahulukan.";
-  if (info.usingGoogle)
-    return "Suara Google sedang terpilih untuk suara HP. Ada suara Indonesia lain di perangkat ini — ganti di pilihan suara HP bila mau.";
-  return `Suara HP: ${info.voice?.name ?? "Indonesia"}${info.hasId ? ` — dari ${info.idVoices.length} suara Indonesia di perangkatmu` : ""}.`;
+/** Baris status ringkas di langkah belajar: hanya muncul bila suara AI
+ *  jatuh ke cadangan, agar alasannya jujur tanpa panel pilihan suara. */
+function VoiceNoticeLine(props: { player: SpeechPlayer; light?: boolean }) {
+  const { player } = props;
+  if (!player.aiNotice || player.aiActive) return null;
+  return (
+    <p role="status" className={`text-xs font-bold leading-relaxed ${props.light ? "text-white" : "text-[var(--dim)]"}`}>
+      Suara AI belum bisa: {player.aiNotice}. Cadangan suara HP yang bunyi — pilihan suara ada di tab Pengaturan.
+    </p>
+  );
 }
 
-function aiVoiceLabel(player: SpeechPlayer, teacher: string): string {
-  const pilihan = aiVoiceLabelOf(player.aiVoice);
-  if (player.loading) return `Menyiapkan suara AI ${teacher} (${pilihan})…`;
-  if (player.aiActive) return `Suara AI ${teacher} (${pilihan}) membacakan materi.`;
-  if (player.aiNotice) return `Suara AI belum bisa: ${player.aiNotice}. Cadangan suara HP yang bunyi.`;
-  return `Suara AI ${teacher} (${pilihan}) dicoba dulu, cadangan suara HP bila belum aktif.`;
-}
-
-function aiVoiceDetail(player: SpeechPlayer, teacher: string): string {
-  const base = `Teks materi dibacakan suara AI ${teacher} (Gemini) dari server dan rekamannya disimpan di perangkat ini agar dengar ulang tidak memakai kuota. Baris personal (nama, kondisi, hambatanmu) selalu memakai suara perangkat dan tidak dikirim ke mana pun. Bila suara AI gagal atau kuota habis, suara perangkat otomatis jadi cadangan.`;
-  return `${base} ${deviceVoiceLabel(player)}`;
-}
+const SETTINGS_TEACHERS = ["Saka", "Bibo", "Qori"] as const;
 
 /**
- * Pilihan suara yang selalu tampil: suara AI guru (enam karakter,
- * benar-benar dikirim ke server) dan suara HP (semua suara terdeteksi
- * di perangkat). Mengganti pilihan langsung memutar contohnya.
+ * Pengaturan suara — satu-satunya tempat memilih suara (tab Pengaturan).
+ * Suara AI per guru, suara HP cadangan (hanya Bahasa Indonesia; bahasa
+ * lain disaring agar tidak membingungkan), dan kecepatan bacaan.
+ * Mengganti pilihan langsung memutar contohnya dan tersimpan di HP ini.
  */
-function VoiceControls(props: { player: SpeechPlayer; teacher: string }) {
-  const { player } = props;
-  const info = player.voiceInfo;
-  const defaultVoice = TEACHER_DEFAULT_VOICE[props.teacher] ?? "tenang";
+export function VoiceSettings() {
+  const supported = typeof window !== "undefined" && "speechSynthesis" in window;
+  const [voiceInfo, setVoiceInfo] = useState(() => pickIndonesianVoice());
+  const [aiVoices, setAiVoices] = useState<Record<string, AiVoiceId>>(() =>
+    Object.fromEntries(SETTINGS_TEACHERS.map((t) => [t, readAiVoicePref(t)])),
+  );
+  const [rate, setRate] = useState(readRatePref);
+  const [notice, setNotice] = useState("");
+  const [previewing, setPreviewing] = useState("");
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioUrlRef = useRef("");
+
+  useEffect(() => {
+    if (!supported) return;
+    const update = () => setVoiceInfo(pickIndonesianVoice());
+    update();
+    window.speechSynthesis.addEventListener("voiceschanged", update);
+    let tries = 0;
+    const poll = window.setInterval(() => {
+      tries += 1;
+      update();
+      if (window.speechSynthesis.getVoices().length > 0 || tries >= 8) window.clearInterval(poll);
+    }, 600);
+    return () => {
+      window.clearInterval(poll);
+      window.speechSynthesis.removeEventListener("voiceschanged", update);
+    };
+  }, [supported]);
+
+  useEffect(
+    () => () => {
+      audioRef.current?.pause();
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+      if (supported) window.speechSynthesis.cancel();
+    },
+    [supported],
+  );
+
+  const stopPreview = () => {
+    audioRef.current?.pause();
+    if (supported) window.speechSynthesis.cancel();
+  };
+
+  const speakDeviceSample = (text: string, useRate: number) => {
+    if (!supported) return;
+    const utter = new SpeechSynthesisUtterance(humanizeSpeechText(text));
+    utter.lang = "id-ID";
+    utter.rate = useRate;
+    const { voice } = pickIndonesianVoice();
+    if (voice) utter.voice = voice;
+    window.speechSynthesis.speak(utter);
+  };
+
+  const previewAi = (teacher: string, voice: AiVoiceId) => {
+    stopPreview();
+    setPreviewing(teacher);
+    setNotice(`Menyiapkan contoh suara AI ${teacher} (${aiVoiceLabelOf(voice)})…`);
+    const contoh = `Halo, aku ${teacher}, gurumu. Kita belajar pelan-pelan saja, satu langkah kecil hari ini.`;
+    void fetchAiAudio(teacher, voice, contoh)
+      .then((blob) => {
+        setPreviewing("");
+        setNotice(`Ini suara AI ${teacher} (${aiVoiceLabelOf(voice)}). Pilihanmu tersimpan di HP ini.`);
+        if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
+        const url = URL.createObjectURL(blob);
+        audioUrlRef.current = url;
+        const audio = audioRef.current ?? new Audio();
+        audioRef.current = audio;
+        audio.src = url;
+        audio.defaultPlaybackRate = rate;
+        audio.playbackRate = rate;
+        const withPitch = audio as HTMLAudioElement & { preservesPitch?: boolean };
+        withPitch.preservesPitch = true;
+        void audio.play().catch(() => undefined);
+      })
+      .catch((e: unknown) => {
+        setPreviewing("");
+        setNotice(
+          e instanceof Error
+            ? `Suara AI belum bisa: ${e.message}. Contoh di bawah memakai suara HP.`
+            : "Suara AI belum bisa, contoh memakai suara HP.",
+        );
+        speakDeviceSample(contoh, rate);
+      });
+  };
+
+  const changeAiVoice = (teacher: string, id: AiVoiceId) => {
+    setAiVoices((prev) => ({ ...prev, [teacher]: id }));
+    try {
+      window.localStorage.setItem(`pla-suara-ai-${teacher}`, id);
+    } catch {
+      // Penyimpanan penuh/diblokir: pilihan tetap berlaku sesi ini.
+    }
+    previewAi(teacher, id);
+  };
+
+  const previewDevice = (useRate = rate) => {
+    stopPreview();
+    setNotice("Ini contoh suara HP cadanganmu. Pilihanmu tersimpan di HP ini.");
+    speakDeviceSample("Halo, ini contoh suara HP pilihanmu. Kita belajar pelan-pelan saja.", useRate);
+  };
+
+  const changeDeviceVoice = (voiceURI: string) => {
+    try {
+      window.localStorage.setItem(VOICE_PREF_KEY, voiceURI);
+    } catch {
+      // Penyimpanan penuh/diblokir: pilihan tetap berlaku sesi ini.
+    }
+    setVoiceInfo(pickIndonesianVoice());
+    previewDevice();
+  };
+
+  const changeRate = (r: number) => {
+    setRate(r);
+    try {
+      window.localStorage.setItem(RATE_PREF_KEY, String(r));
+    } catch {
+      // Penyimpanan penuh/diblokir: kecepatan tetap berlaku sesi ini.
+    }
+    previewDevice(r);
+  };
+
+  const refreshVoices = () => {
+    if (!supported) return;
+    setVoiceInfo(pickIndonesianVoice());
+    let tries = 0;
+    const poll = window.setInterval(() => {
+      tries += 1;
+      setVoiceInfo(pickIndonesianVoice());
+      if (window.speechSynthesis.getVoices().length > 0 || tries >= 6) window.clearInterval(poll);
+    }, 500);
+  };
+
   const selectClass =
     "min-h-11 min-w-0 flex-1 rounded-2xl border-2 border-[var(--border)] bg-[var(--surface)] px-3 py-2 font-bold";
   const previewClass =
     "flex min-h-11 shrink-0 items-center gap-1.5 rounded-2xl border-2 border-[var(--accent)] px-3.5 py-2 font-extrabold text-[var(--accent-ink)] disabled:opacity-60";
+
   return (
-    <div className="space-y-2.5">
-      <p className="font-display text-sm font-bold">Pilihan suara</p>
-      <p role="status" className="text-xs font-bold leading-relaxed text-[var(--dim)]">
-        {aiVoiceLabel(player, props.teacher)}
-      </p>
-      <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5">
-        <span className="text-xs font-extrabold text-[var(--dim)]">
-          Suara AI {props.teacher}
-        </span>
-        <button
-          type="button"
-          onClick={player.previewVoice}
-          disabled={player.loading}
-          aria-label={`Coba dengar suara AI ${props.teacher}`}
-          className={previewClass}
-        >
-          <Volume2 size={18} aria-hidden /> {player.loading ? "Menyiapkan…" : "Coba dengar"}
-        </button>
-        <select
-          aria-label={`Pilih suara AI ${props.teacher}`}
-          value={player.aiVoice}
-          onChange={(e) => player.changeAiVoice(e.target.value as AiVoiceId)}
-          className={`${selectClass} col-span-2 w-full`}
-        >
-          {AI_VOICE_OPTIONS.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-              {o.id === defaultVoice ? ` (bawaan ${props.teacher})` : ""}
-            </option>
-          ))}
-        </select>
-      </div>
-      {player.supported && info.totalVoices > 0 ? (
-        <div className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1.5">
-          <span className="text-xs font-extrabold text-[var(--dim)]">Suara HP</span>
-          <button
-            type="button"
-            onClick={player.previewDeviceVoice}
-            aria-label="Coba dengar suara HP terpilih"
-            className={previewClass}
-          >
-            <Volume2 size={18} aria-hidden /> Coba dengar
-          </button>
-          <select
-            aria-label="Pilih suara HP untuk cadangan dan baris personal"
-            value={info.voice?.voiceURI ?? ""}
-            onChange={(e) => player.changeVoice(e.target.value)}
-            className={`${selectClass} col-span-2 w-full`}
-          >
-              {info.idVoices.length > 0 && (
-                <optgroup label="Bahasa Indonesia">
-                  {info.idVoices.map((v) => (
-                    <option key={v.voiceURI} value={v.voiceURI}>
-                      {v.name}
-                      {isGoogleVoice(v) ? " (Google)" : ""}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-              {info.otherVoices.length > 0 && (
-                <optgroup label="Suara lain di HP ini">
-                  {info.otherVoices.map((v) => (
-                    <option key={v.voiceURI} value={v.voiceURI}>
-                      {v.name} ({v.lang})
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-          </select>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          <p className="text-xs font-bold leading-relaxed text-[var(--dim)]">
-            {player.supported
-              ? "Suara HP belum terdeteksi di perangkat ini, jadi belum ada yang bisa dipilih untuk cadangan/baris personal."
-              : "Perangkat ini tidak menyediakan suara HP untuk cadangan/baris personal."}
-          </p>
-          {player.supported && (
-            <button
-              type="button"
-              onClick={player.refreshVoices}
-              className={previewClass}
-            >
-              Muat ulang daftar suara
-            </button>
-          )}
-        </div>
-      )}
-      <p className="text-xs font-bold leading-relaxed text-[var(--dim)]">
-        Mengganti pilihan langsung memutar contohnya, dan pilihanmu tersimpan di HP ini.
-        Suara HP dipakai untuk baris personal dan cadangan bila suara AI belum bisa.
-      </p>
-      <details>
-        <summary className="flex min-h-11 cursor-pointer items-center text-xs font-extrabold text-[var(--accent-ink)]">
-          Tentang suara ini
-        </summary>
-        <p className="text-xs font-bold leading-relaxed text-[var(--dim)]">
-          {aiVoiceDetail(player, props.teacher)}
+    <div className="space-y-5">
+      <div className="space-y-3">
+        <h3 className="font-display text-base font-bold">Suara AI guru</h3>
+        <p className="text-sm font-semibold leading-relaxed text-[var(--dim)]">
+          Membacakan teks materi. Baris personalmu (nama, kondisi, hambatan) selalu memakai suara HP dan tidak dikirim ke mana pun.
         </p>
-      </details>
+        {SETTINGS_TEACHERS.map((teacher) => (
+          <div key={teacher} className="space-y-1.5">
+            <div className="flex items-center gap-2.5">
+              <img
+                src={TEACHER_AVATAR[teacher] ?? sakaAvatar}
+                alt=""
+                width={36}
+                height={36}
+                className="h-9 w-9 rounded-xl object-cover"
+              />
+              <span className="font-display flex-1 font-bold">{teacher}</span>
+              <button
+                type="button"
+                onClick={() => previewAi(teacher, aiVoices[teacher] ?? "tenang")}
+                disabled={previewing === teacher}
+                aria-label={`Coba dengar suara AI ${teacher}`}
+                className={previewClass}
+              >
+                <Volume2 size={18} aria-hidden /> {previewing === teacher ? "Menyiapkan…" : "Coba dengar"}
+              </button>
+            </div>
+            <select
+              aria-label={`Pilih suara AI ${teacher}`}
+              value={aiVoices[teacher] ?? "tenang"}
+              onChange={(e) => changeAiVoice(teacher, e.target.value as AiVoiceId)}
+              className={`${selectClass} w-full`}
+            >
+              {AI_VOICE_OPTIONS.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.label}
+                  {o.id === (TEACHER_DEFAULT_VOICE[teacher] ?? "tenang") ? ` (bawaan ${teacher})` : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="font-display text-base font-bold">Suara HP cadangan</h3>
+        <p className="text-sm font-semibold leading-relaxed text-[var(--dim)]">
+          Dipakai untuk baris personal dan bila suara AI belum bisa. Hanya suara Bahasa Indonesia yang ditampilkan.
+        </p>
+        {supported && voiceInfo.idVoices.length > 0 ? (
+          <>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Pilih suara HP Bahasa Indonesia untuk cadangan dan baris personal"
+                value={voiceInfo.voice?.voiceURI ?? ""}
+                onChange={(e) => changeDeviceVoice(e.target.value)}
+                className={selectClass}
+              >
+                {voiceInfo.idVoices.map((v) => (
+                  <option key={v.voiceURI} value={v.voiceURI}>
+                    {v.name}
+                    {isGoogleVoice(v) ? " (Google)" : ""}
+                  </option>
+                ))}
+              </select>
+              <button type="button" onClick={() => previewDevice()} aria-label="Coba dengar suara HP terpilih" className={previewClass}>
+                <Volume2 size={18} aria-hidden /> Coba dengar
+              </button>
+            </div>
+            <p className="text-xs font-bold leading-relaxed text-[var(--dim)]">
+              {voiceInfo.usingGoogle && !voiceInfo.hasNonGoogleId
+                ? "Di HP ini cadangan Bahasa Indonesia hanya suara Google, jadi itu yang dipakai. Pasang mesin Text-to-speech lain di Pengaturan HP bila mau cadangan non-Google."
+                : `${voiceInfo.idVoices.length} suara Bahasa Indonesia terdeteksi di HP ini; yang terbaik dipilih otomatis sampai kamu menggantinya.`}
+            </p>
+          </>
+        ) : (
+          <div className="space-y-2">
+            <p className="text-sm font-semibold leading-relaxed text-[var(--dim)]">
+              {supported
+                ? `Suara Bahasa Indonesia belum terdeteksi di HP ini${voiceInfo.totalVoices > 0 ? ` (${voiceInfo.totalVoices} suara bahasa lain disaring)` : ""}. Cadangan tetap meminta Bahasa Indonesia ke mesin suara HP; pasang suara Bahasa Indonesia di Pengaturan HP bagian Text-to-speech bila mau memilih sendiri.`
+                : "Perangkat ini tidak menyediakan suara HP untuk cadangan/baris personal. Takarir tetap tampil penuh."}
+            </p>
+            {supported && (
+              <button type="button" onClick={refreshVoices} className={previewClass}>
+                Muat ulang daftar suara
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="font-display text-base font-bold">Kecepatan bacaan</h3>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kecepatan bacaan">
+          {RATES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              role="radio"
+              aria-checked={rate === r}
+              aria-label={`Kecepatan bacaan ${r} kali`}
+              onClick={() => changeRate(r)}
+              className={`min-h-11 rounded-full border-2 px-4 py-2 font-extrabold ${
+                rate === r
+                  ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
+              }`}
+            >
+              {r}×{r === 1 ? " (normal)" : ""}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {notice && (
+        <p role="status" className="rounded-2xl bg-[var(--surface-2)] px-4 py-3 text-sm font-bold leading-relaxed">
+          {notice}
+        </p>
+      )}
     </div>
   );
 }
@@ -1023,9 +1060,11 @@ export function TeacherStage(props: {
           )}
         </div>
       </div>
-      <div className="bg-[var(--surface)] px-5 py-3">
-        <VoiceControls player={player} teacher={props.teacher} />
-      </div>
+      {player.aiNotice && !player.aiActive && (
+        <div className="bg-[var(--surface)] px-5 py-2.5">
+          <VoiceNoticeLine player={player} />
+        </div>
+      )}
     </section>
   );
 }
@@ -1084,7 +1123,7 @@ export function ReadAloud(props: {
           style={{ background: props.color, ["--btn-edge" as string]: props.edge }}
         >
           {player.playing ? <Pause size={20} aria-hidden /> : <Play size={20} aria-hidden fill="currentColor" />}
-          {player.playing ? "JEDA" : player.paused ? "LANJUTKAN" : player.finished ? "BACAKAN LAGI" : "BACAKAN MATERI"}
+          {player.playing ? "JEDA" : player.paused ? "LANJUTKAN" : player.finished ? "DENGARKAN LAGI" : "DENGARKAN"}
         </button>
         {(player.idx >= 0 || player.paused) && (
           <button
@@ -1095,33 +1134,13 @@ export function ReadAloud(props: {
             <Square size={17} aria-hidden /> Berhenti
           </button>
         )}
-        <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Kecepatan bacaan">
-          <span className="text-xs font-extrabold text-[var(--dim)]">Kecepatan</span>
-          {RATES.map((r) => (
-            <button
-              key={r}
-              type="button"
-              role="radio"
-              aria-checked={player.rate === r}
-              aria-label={`Kecepatan bacaan ${r} kali`}
-              onClick={() => player.changeRate(r)}
-              className={`min-h-11 whitespace-nowrap rounded-full border-2 px-2.5 py-1.5 text-sm font-extrabold ${
-                player.rate === r
-                  ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                  : "border-[var(--border)] bg-[var(--surface)] text-[var(--text)]"
-              }`}
-            >
-              {r}×
-            </button>
-          ))}
-        </div>
       </div>
       <p role="status" className="mt-2 text-sm font-extrabold text-[var(--dim)]">
         {player.finished
           ? "Materi selesai dibacakan. Sekarang buktikan di cek pemahaman."
           : player.idx >= 0
             ? `Bagian ${player.idx + 1} dari ${props.segments.length}${player.playing ? " — sedang dibaca" : player.paused ? " — dijeda" : ""}`
-            : "Ketuk BACAKAN MATERI, atau ketuk satu bagian untuk mulai dari sana."}
+            : "Ketuk DENGARKAN, atau ketuk satu bagian teks untuk mulai dari sana."}
       </p>
 
       {!showText && currentSeg && (
@@ -1169,9 +1188,11 @@ export function ReadAloud(props: {
         })}
       </div>
       )}
-      <div className="mt-3 rounded-2xl bg-[var(--surface-2)]/60 p-3.5">
-        <VoiceControls player={player} teacher={props.teacher} />
-      </div>
+      {player.aiNotice && !player.aiActive && (
+        <div className="mt-2">
+          <VoiceNoticeLine player={player} />
+        </div>
+      )}
       <p className="mt-2 text-xs font-bold text-[var(--dim)]">
         Soal pilihan ganda tidak dibacakan otomatis — itu bagianmu membaca dan berpikir sendiri.
       </p>

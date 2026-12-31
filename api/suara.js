@@ -179,13 +179,13 @@ async function claimSlot(ip, store) {
 }
 
 function cacheKey(teacher, text, voiceId) {
-  // Awalan v2 membuang rekaman lama yang mungkin berisi instruksi TTS
-  // yang ikut terbaca; pilihan suara ikut kunci agar tidak tertukar.
+  // Awalan v3 membuang rekaman lama (instruksi ikut terbaca di v1,
+  // audio 16 kHz grak-grek di v2); pilihan suara ikut kunci.
   const hash = createHash("sha256")
     .update(`${teacher}\n${voiceId ?? ""}\n${text}`)
     .digest("hex")
     .slice(0, 40);
-  return `pla:suara:cache-v2:${hash}`;
+  return `pla:suara:cache-v3:${hash}`;
 }
 
 function rankTtsModels(ids) {
@@ -202,32 +202,29 @@ function rankTtsModels(ids) {
     });
 }
 
-/** PCM 16-bit mono -> WAV 16 kHz mono (ringan untuk HP lemah). */
-function pcmToWav16k(pcm, rate) {
-  const targetRate = 16000;
-  const inSamples = Math.floor(pcm.length / 2);
-  const outSamples = rate === targetRate ? inSamples : Math.max(1, Math.round((inSamples * targetRate) / rate));
-  const out = Buffer.alloc(44 + outSamples * 2);
+/** PCM 16-bit mono -> WAV laju asli (24 kHz) + fade ujung 5 ms anti-klik.
+ * Menurunkan ke 16 kHz secara kasar membuat suara grak-grek. */
+function pcmToWav(pcm, rate) {
+  const samples = Math.floor(pcm.length / 2);
+  const out = Buffer.alloc(44 + samples * 2);
   out.write("RIFF", 0);
-  out.writeUInt32LE(36 + outSamples * 2, 4);
+  out.writeUInt32LE(36 + samples * 2, 4);
   out.write("WAVEfmt ", 8);
   out.writeUInt32LE(16, 16);
   out.writeUInt16LE(1, 20);
   out.writeUInt16LE(1, 22);
-  out.writeUInt32LE(targetRate, 24);
-  out.writeUInt32LE(targetRate * 2, 28);
+  out.writeUInt32LE(rate, 24);
+  out.writeUInt32LE(rate * 2, 28);
   out.writeUInt16LE(2, 32);
   out.writeUInt16LE(16, 34);
   out.write("data", 36);
-  out.writeUInt32LE(outSamples * 2, 40);
-  for (let i = 0; i < outSamples; i++) {
-    const pos = (i * rate) / targetRate;
-    const i0 = Math.min(inSamples - 1, Math.floor(pos));
-    const i1 = Math.min(inSamples - 1, i0 + 1);
-    const frac = pos - Math.floor(pos);
-    const s0 = pcm.readInt16LE(i0 * 2);
-    const s1 = pcm.readInt16LE(i1 * 2);
-    out.writeInt16LE(Math.round(s0 + (s1 - s0) * frac), 44 + i * 2);
+  out.writeUInt32LE(samples * 2, 40);
+  const fade = Math.min(samples, Math.round(rate * 0.005));
+  for (let i = 0; i < samples; i++) {
+    let v = pcm.readInt16LE(i * 2);
+    if (fade > 0 && i < fade) v = Math.round((v * i) / fade);
+    else if (fade > 0 && i >= samples - fade) v = Math.round((v * (samples - 1 - i)) / fade);
+    out.writeInt16LE(v, 44 + i * 2);
   }
   return out;
 }
@@ -326,8 +323,8 @@ async function synthesize(text, teacher, keys, voiceId) {
         }
         const wav = wavToPcm(bytes);
         const out = wav
-          ? pcmToWav16k(wav.pcm, wav.rate)
-          : pcmToWav16k(bytes, Number(mime.match(/rate=(\d+)/)?.[1] ?? 24000));
+          ? pcmToWav(wav.pcm, wav.rate)
+          : pcmToWav(bytes, Number(mime.match(/rate=(\d+)/)?.[1] ?? 24000));
         return { ok: true, audioBase64: out.toString("base64"), mimeType: "audio/wav" };
       } catch {
         lastStatus = 0;
@@ -448,4 +445,4 @@ export default async function handler(req, res) {
 }
 
 // Untuk pengujian lokal saja (tidak mengubah perilaku endpoint).
-export const _internals = { rankTtsModels, pcmToWav16k, wavToPcm, cacheKey, ttsTranscript, AI_VOICES, LIMITS, MEMORY_LIMITS, NOTICES };
+export const _internals = { rankTtsModels, pcmToWav, wavToPcm, cacheKey, ttsTranscript, AI_VOICES, LIMITS, MEMORY_LIMITS, NOTICES };

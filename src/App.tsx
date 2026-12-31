@@ -11,6 +11,7 @@ import {
   Lock,
   Play,
   RotateCcw,
+  Settings,
   ShieldCheck,
   Sun,
   Trash2,
@@ -49,6 +50,8 @@ const LessonSession = lazy(() => import("./lesson").then((m) => ({ default: m.Le
 const Belajar = lazy(() => import("./module").then((m) => ({ default: m.Belajar })));
 const FocusCurriculum = lazy(() => import("./focus").then((m) => ({ default: m.FocusCurriculum })));
 const FocusPractice = lazy(() => import("./focus").then((m) => ({ default: m.FocusPractice })));
+// Pengaturan suara dimuat malas: Beranda tidak perlu kode suara sebelum dibuka.
+const VoiceSettings = lazy(() => import("./teacher").then((m) => ({ default: m.VoiceSettings })));
 const EMPTY_FOCUS: FocusState = { days: {}, exams: {} };
 const EVIDENCE_NAMES = [
   "Belum mulai",
@@ -71,7 +74,7 @@ function LoadingScreen(props: { label: string }) {
 type State = ApiResponse<typeof api, "getState">;
 type Companion = NonNullable<State["companion"]>;
 type Day = Companion["days"][string];
-type Tab = "beranda" | "hari" | "jalur" | "bukti";
+type Tab = "beranda" | "hari" | "jalur" | "bukti" | "pengaturan";
 
 function jakartaToday(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
@@ -454,6 +457,10 @@ export function App() {
             upcoming={upcomingReviews(lessons, today)}
             openLesson={openLesson}
             goTab={goTab}
+          />
+        )}
+        {state.data && !needsOnboarding && profile && plan && !session && !showModule && tab === "pengaturan" && (
+          <Pengaturan
             onEditProfile={() => setEditingProfile(true)}
             onExport={() => exportData.mutate()}
             exporting={exportData.isPending}
@@ -470,13 +477,14 @@ export function App() {
 
       {!(state.data && needsOnboarding) && !session && !showModule && (
       <nav aria-label="Menu utama" className="pb-safe z-20 shrink-0 border-t-2 border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto grid max-w-xl grid-cols-4">
+        <div className="mx-auto grid max-w-xl grid-cols-5">
           {(
             [
               ["beranda", "Beranda", Home],
               ["hari", "Hari Ini", Sun],
               ["jalur", "Akademi", BookOpen],
               ["bukti", "Bukti", ShieldCheck],
+              ["pengaturan", "Pengaturan", Settings],
             ] as [Tab, string, LucideIcon][]
           ).map(([key, label, Icon]) => (
             <button
@@ -488,7 +496,7 @@ export function App() {
                 tab === key && !showModule && !session ? "text-[var(--accent-ink)]" : "text-[var(--dim)]"
               }`}
             >
-              <span className={`rounded-full px-4 py-1 ${tab === key && !showModule && !session ? "bg-[var(--surface-2)]" : ""}`}>
+              <span className={`rounded-full px-3 py-1 ${tab === key && !showModule && !session ? "bg-[var(--surface-2)]" : ""}`}>
                 <Icon size={24} strokeWidth={2.5} aria-hidden />
               </span>
               {label}
@@ -1783,10 +1791,6 @@ function Bukti(props: {
   upcoming: { lesson: Lesson; due: string }[];
   openLesson: (id: string, review?: boolean) => void;
   goTab: (t: Tab) => void;
-  onEditProfile: () => void;
-  onExport: () => void;
-  exporting: boolean;
-  onDeleteAll: () => void;
 }) {
   const entries = LESSONS.map((l) => ({ lesson: l, p: props.lessons.lessons[l.id] })).filter(
     (e): e is { lesson: Lesson; p: LessonProgress } => Boolean(e.p),
@@ -1973,6 +1977,45 @@ function Bukti(props: {
           <PlanCard profile={props.profile} plan={props.plan} />
         </div>
       </details>
+      <div className="flex items-center gap-3 px-1">
+        <img src={sakaAvatar} alt="Saka si serigala, pendampingmu" className="h-11 w-11 rounded-2xl object-cover" width={44} height={44} />
+        <p className="text-sm font-bold text-[var(--dim)]">
+          Kita tidak mengubah hidup dalam sehari. Satu langkah terkecil hari ini, ulangan besok, lalu ulangi.
+        </p>
+      </div>
+      <p className="px-1 pb-2 text-center text-xs font-bold text-[var(--dim)]">
+        Personal Life Academy · versi 1.9.5
+      </p>
+    </div>
+  );
+}
+
+// ---------------- Pengaturan ----------------
+// Satu-satunya tempat pilihan suara (permintaan pengguna: jangan
+// memenuhi langkah belajar), plus profil dan data.
+
+function Pengaturan(props: {
+  onEditProfile: () => void;
+  onExport: () => void;
+  exporting: boolean;
+  onDeleteAll: () => void;
+}) {
+  return (
+    <div className="space-y-4 pb-4">
+      <header>
+        <h1 className="font-display text-2xl font-bold">Pengaturan</h1>
+        <p className="text-sm font-bold text-[var(--dim)]">Suara guru, profil, dan datamu — diatur di sini saja.</p>
+      </header>
+
+      <section aria-label="Pengaturan suara" className="rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
+        <h2 className="font-display text-lg font-bold">Suara</h2>
+        <div className="mt-3">
+          <Suspense fallback={<LoadingScreen label="Menyiapkan pilihan suara…" />}>
+            <VoiceSettings />
+          </Suspense>
+        </div>
+      </section>
+
       <GhostButton onClick={props.onEditProfile}>Ubah profil & rencanaku</GhostButton>
 
       <section aria-label="Data saya" className="space-y-3 rounded-3xl bg-[var(--surface)] p-5 shadow-sm">
@@ -1997,15 +2040,6 @@ function Bukti(props: {
         </button>
       </section>
 
-      <div className="flex items-center gap-3 px-1">
-        <img src={sakaAvatar} alt="Saka si serigala, pendampingmu" className="h-11 w-11 rounded-2xl object-cover" width={44} height={44} />
-        <p className="text-sm font-bold text-[var(--dim)]">
-          Kita tidak mengubah hidup dalam sehari. Satu langkah terkecil hari ini, ulangan besok, lalu ulangi.
-        </p>
-      </div>
-      <p className="px-1 pb-2 text-center text-xs font-bold text-[var(--dim)]">
-        Personal Life Academy · versi 1.9.4
-      </p>
     </div>
   );
 }
